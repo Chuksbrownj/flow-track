@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  // Avoid hydration mismatch: render nothing until mounted on the client.
+
   const mounted = React.useSyncExternalStore(
     () => () => {},
     () => true,

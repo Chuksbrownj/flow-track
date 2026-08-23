@@ -14,10 +14,10 @@ import {
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
-  /** Nullable — students register without an email and add one later from their profile. */
+  
   email: text("email").unique(),
   passwordHash: text("password_hash").notNull(),
-  /** master_admin | admin | student */
+  
   role: text("role").notNull().default("student"),
   topic: text("topic"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -33,9 +33,9 @@ export const trainees = pgTable("trainees", {
   gender: text("gender").notNull(),
   phone: text("phone").notNull(),
   email: text("email"),
-  /** active | pending | inactive | dormant (suspended) | deleted (marked for permanent deletion) */
+  
   status: text("status").notNull().default("active"),
-  /** When the trainee was marked for permanent deletion (purged after 1 week). */
+  
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   deviceFingerprint: text("device_fingerprint").unique(),
   deviceIp: text("device_ip"),
@@ -60,10 +60,6 @@ export const attendance = pgTable(
   (t) => [uniqueIndex("attendance_trainee_date_idx").on(t.traineeId, t.date)]
 );
 
-/**
- * Active programme courses (dynamic, admin-managed). The score sheet columns
- * and exam topic options are driven by this table.
- */
 export const courses = pgTable("courses", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull().unique(),
@@ -71,10 +67,6 @@ export const courses = pgTable("courses", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-/**
- * One score (out of 100) for a trainee, week and course. Grand Total and
- * Percentage are computed from these rows — never entered manually.
- */
 export const assessmentScores = pgTable(
   "assessment_scores",
   {
@@ -82,7 +74,7 @@ export const assessmentScores = pgTable(
     traineeId: uuid("trainee_id")
       .notNull()
       .references(() => trainees.id, { onDelete: "cascade" }),
-    /** Monday of the week this score belongs to. */
+    
     week: date("week").notNull(),
     courseId: uuid("course_id")
       .notNull()
@@ -113,7 +105,7 @@ export const exams = pgTable("assessment_exams", {
   opensAt: timestamp("opens_at", { withTimezone: true }),
   closesAt: timestamp("closes_at", { withTimezone: true }),
   createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
-  /** Soft-delete marker — grades/submissions stay intact when an exam is removed. */
+  
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -124,17 +116,17 @@ export const examQuestions = pgTable("assessment_questions", {
   examId: uuid("exam_id")
     .notNull()
     .references(() => exams.id, { onDelete: "cascade" }),
-  /** objective | multiple | written */
+  
   type: text("type").notNull(),
   prompt: text("prompt").notNull(),
   options: text("options"),
-  /** Single correct option index for objective questions. */
+  
   correctOption: integer("correct_option"),
-  /** JSON array of correct option indices for multiple-answer questions. */
+  
   correctOptions: text("correct_options"),
   points: integer("points").notNull().default(1),
   order: integer("order").notNull().default(0),
-  /** Soft-delete marker — historical grades stay intact when a question is removed. */
+  
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [index("assessment_questions_exam_idx").on(t.examId)]);
 
@@ -158,7 +150,7 @@ export const examSubmissions = pgTable(
     totalPoints: integer("total_points").notNull().default(0),
     writtenScore: integer("written_score"),
     writtenGrades: text("written_grades"),
-    /** JSON of {questionId: score} suggested by the LLM for written questions. */
+    
     llmGrades: text("llm_grades"),
     gradedById: uuid("graded_by_id").references(() => users.id, { onDelete: "set null" }),
     gradedAt: timestamp("graded_at", { withTimezone: true }),
@@ -181,7 +173,7 @@ export const notifications = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     body: text("body"),
-    /** Internal link the notification points to (e.g. /assessments). */
+    
     link: text("link"),
     read: boolean("read").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -227,7 +219,7 @@ export const suspendRequests = pgTable("suspend_requests", {
     .references(() => trainees.id, { onDelete: "cascade" }),
   requestedById: uuid("requested_by_id").references(() => users.id, { onDelete: "set null" }),
   reason: text("reason"),
-  /** pending | confirmed | rejected */
+  
   status: text("status").notNull().default("pending"),
   decidedById: uuid("decided_by_id").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -242,7 +234,7 @@ export const supportTickets = pgTable("support_tickets", {
   phone: text("phone"),
   registrationNumber: text("registration_number"),
   description: text("description").notNull(),
-  /** open | resolved */
+  
   status: text("status").notNull().default("open"),
   handledById: uuid("handled_by_id").references(() => users.id, { onDelete: "set null" }),
   handledAt: timestamp("handled_at", { withTimezone: true }),

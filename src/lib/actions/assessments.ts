@@ -9,17 +9,10 @@ import { isUuid, validateScore } from "@/lib/validation";
 import { recordAudit } from "@/lib/audit";
 import { type ActionResult } from "@/lib/actions/utils";
 
-/** Weekly scores keyed by week (YYYY-MM-DD). A null value clears that week. */
 export type CourseScoreInput = Record<string, number | null>;
 
 const WEEK_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-/**
- * Saves one trainee's scores for a single course across any number of weeks,
- * replacing the existing rows for the (trainee, course) weeks provided. null
- * values clear that week's score. Scores are whole numbers out of 100; course
- * totals and the grand total are computed on the client.
- */
 export async function saveCourseScores(
   traineeId: string,
   courseId: string,
@@ -48,7 +41,7 @@ export async function saveCourseScores(
   if (!trainee) return { ok: false, error: "Trainee not found." };
 
   try {
-    // Replace the (trainee, course) weeks provided — cleared weeks are deleted.
+
     if (weeks.length > 0) {
       await db()
         .delete(assessmentScores)

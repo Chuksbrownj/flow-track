@@ -87,7 +87,6 @@ export async function sendSuspendRequestNotice(
     "</div>",
   ].join("");
 
-  // One email per master admin — every recipient must be notified, not just the first.
   const results = await Promise.all(
     to.map((recipient) => sendEmail(recipient, subject, htmlContent))
   );

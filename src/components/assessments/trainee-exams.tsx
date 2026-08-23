@@ -31,7 +31,7 @@ export type TraineeExamRow = {
     autoScore: number | null;
     writtenScore: number | null;
     totalPoints: number;
-    /** True when the whole submission has been graded (auto + reviewed written). */
+    
     graded: boolean;
   } | null;
 };
@@ -60,7 +60,7 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
         session={session}
         onDone={() => {
           setSession(null);
-          // Re-fetch the list so the new status shows.
+
           window.location.reload();
         }}
       />

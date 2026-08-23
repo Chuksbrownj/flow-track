@@ -11,8 +11,6 @@ export default async function TraineesPage() {
   const user = await requireStaff();
   const isMaster = user.role === "master_admin";
 
-  // Records marked for deletion are purged by the daily cron job
-  // (src/app/api/cron/purge) — no lazy purge on page load.
   const [rows, changeLogs, requestRows] = await Promise.all([
     db().select().from(trainees).orderBy(asc(trainees.createdAt)),
     isMaster ? listTraineeLogs() : Promise.resolve([]),

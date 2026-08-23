@@ -93,7 +93,7 @@ export type SubmissionRow = {
   fullscreenViolations: number;
   submittedAt: string | null;
   writtenQuestions: { id: string; prompt: string; points: number; answer: string }[];
-  /** {questionId: score} suggested by the LLM, for the review queue. */
+  
   llmGrades: Record<string, number> | null;
 };
 
@@ -147,7 +147,7 @@ export function ExamsClient({
   exams: ExamListItem[];
   canCreateAnyTopic: boolean;
   trainerTopic: string | null;
-  /** Active course names (dynamic) used for the exam topic select. */
+  
   courses: string[];
 }) {
   const router = useRouter();
@@ -200,7 +200,6 @@ export function ExamsClient({
     });
   }
 
-  /** Parses an uploaded file and opens the review dialog — nothing saved yet. */
   function previewForExam(exam: ExamListItem, file: File) {
     const formData = new FormData();
     formData.set("file", file);
@@ -216,7 +215,6 @@ export function ExamsClient({
     });
   }
 
-  /** Saves the reviewed questions into the exam. */
   function confirmImport(exam: ExamListItem, questions: ImportedQuestion[]) {
     setPendingId(exam.id);
     startTransition(async () => {
@@ -706,7 +704,7 @@ export function ExamsClient({
                   setPendingId(null);
                   if (result.ok) {
                     toast.success(result.message ?? "Question added.");
-                    // FEAT-01: close the dialog so the trainer can immediately add another.
+
                     setAddQuestionTarget(null);
                     router.refresh();
                   } else {
@@ -975,7 +973,6 @@ function UploadQuestionsButton({
   );
 }
 
-/** Returns true when the given option index is part of the question's answer key. */
 function isCorrectOption(
   question: Pick<ImportedQuestion, "type" | "correctOption" | "correctOptions">,
   optionIndex: number
@@ -985,12 +982,6 @@ function isCorrectOption(
   return false;
 }
 
-/**
- * Preview of the questions currently saved in an exam, with their answer keys.
- * Always available from the exam card — no file re-upload needed. While the
- * exam is still a draft (its time has not started) each question can be
- * edited in place; once the exam has started the preview is read-only.
- */
 function SavedQuestionsPreviewDialog({
   exam,
   onEditQuestion,
@@ -1001,7 +992,7 @@ function SavedQuestionsPreviewDialog({
   onClose: () => void;
 }) {
   const questions = exam.questions;
-  // A draft exam has not started, so its questions can still be edited.
+
   const canEdit = exam.status === "draft";
   const typeLabel = (type: QuestionRow["type"]) =>
     type === "written" ? "Written" : type === "multiple" ? "Multiple answer" : "Objective";
@@ -1079,11 +1070,6 @@ function SavedQuestionsPreviewDialog({
   );
 }
 
-/**
- * Lists every trainee attempt for an exam in a dialog, so trainers can see who
- * is taking the exam and reopen auto-submitted attempts without expanding the
- * results section.
- */
 function TraineesTakingExamDialog({
   exam,
   onGrade,
@@ -1201,11 +1187,6 @@ function TraineesTakingExamDialog({
   );
 }
 
-/**
- * The review step shown after a question file is parsed: the admin sees every
- * question with its answer key, can search and filter, edit or drop misread
- * rows (individually or in bulk), then imports the remaining questions.
- */
 function PreviewQuestionsDialog({
   exam,
   fileName,
@@ -1225,18 +1206,13 @@ function PreviewQuestionsDialog({
   onClose: () => void;
   onImport: (questions: ImportedQuestion[]) => void;
 }) {
-  // Only one row can be edited at a time; the other rows are locked so the
-  // index that identifies the row being edited can't shift under it.
+
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | ImportedQuestion["type"]>("all");
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const editing = editingIndex !== null;
 
-  // Entries keep their position in the full list, so numbering, editing and
-  // removal always target the right question even while the list is filtered.
-  // Changing the search/type filter closes the open inline editor so a
-  // filtered-out row can never leave the dialog stuck in edit mode.
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return questions
@@ -1276,8 +1252,7 @@ function PreviewQuestionsDialog({
 
   function removeSelected() {
     if (selected.size === 0) return;
-    // Remove in descending index order so earlier indexes stay valid as the
-    // list shrinks (the parent filters by index on each removal).
+
     [...selected].sort((a, b) => b - a).forEach((index) => onRemove(index));
     setSelected(new Set());
     setEditingIndex(null);
@@ -1480,10 +1455,6 @@ function PreviewQuestionsDialog({
   );
 }
 
-/**
- * Inline editor for a single parsed question: text, type, options, answer
- * key and points. Validates locally; the server re-validates on import.
- */
 function InlineQuestionEditor({
   initial,
   onSave,
@@ -1721,14 +1692,13 @@ function InlineQuestionEditor({
   );
 }
 
-/** Question builder used for both adding a new question and editing an existing one. */
 function QuestionForm({
   exam,
   initial,
   onSubmit,
 }: {
   exam: ExamListItem;
-  /** When set, the form is pre-filled and edits this question. */
+  
   initial: QuestionRow | null;
   onSubmit: (formData: FormData) => void;
 }) {
@@ -1965,8 +1935,7 @@ function GradeWrittenForm({
   submission: SubmissionRow;
   onSubmit: (grades: Record<string, number>) => void;
 }) {
-  // FEAT-06: prefill with the LLM's suggested scores when available — the
-  // trainer reviews each one and can keep or override it before saving.
+
   const [grades, setGrades] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       submission.writtenQuestions.map((question) => [

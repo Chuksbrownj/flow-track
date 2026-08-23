@@ -54,10 +54,6 @@ export type AuditLogRow = {
   createdAt: string;
 };
 
-/**
- * Records one data-changing action. Never throws — logging must not break the
- * underlying operation.
- */
 export async function recordAudit(input: {
   actorId?: string | null;
   actorName?: string | null;
@@ -82,13 +78,6 @@ export async function recordAudit(input: {
   }
 }
 
-/**
- * Lists audit entries, newest first.
- *
- * - Admins (trainers) only see entries involving students (actions performed by
- *   students, or actions on student data).
- * - Master admins see everything.
- */
 export async function listAuditLogs(opts: {
   role: string;
   limit?: number;
@@ -125,10 +114,6 @@ export async function listAuditLogs(opts: {
   }));
 }
 
-/**
- * Human-readable labels, keyed by the typed union so TypeScript fails the
- * build if a new action/entity is added without a label.
- */
 const ENTITY_LABELS: Record<AuditEntityType, string> = {
   trainee: "Trainee",
   attendance: "Attendance",
@@ -173,11 +158,6 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   ticket_reopened: "reopened",
 };
 
-/**
- * Human-readable label for an action/entity combination. Unknown values
- * (e.g. actions logged before this label set existed) fall back to the raw
- * action/entity names.
- */
 export function describeAudit(row: AuditLogRow): string {
   const entity = ENTITY_LABELS[row.entityType as AuditEntityType] ?? "Account";
   const action = ACTION_LABELS[row.action as AuditAction] ?? row.action;

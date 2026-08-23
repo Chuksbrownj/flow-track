@@ -98,7 +98,7 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-12">
-        {/* Left column: chart */}
+        {}
         <div className="xl:col-span-8">
           <div className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-6 shadow-sm">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -111,7 +111,7 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* Right column: upcoming sessions */}
+        {}
         <div className="xl:col-span-4">
           <div className="flex h-full flex-col rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-6 shadow-sm">
             <div className="mb-5 flex items-center justify-between">
@@ -154,7 +154,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* Programme summary */}
+      {}
       {programmes.length > 0 ? (
         <div className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-6 shadow-sm">
           <h2 className="mb-4 text-lg font-semibold text-on-surface">Programme overview</h2>

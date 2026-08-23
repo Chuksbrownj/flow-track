@@ -89,9 +89,9 @@ export function AttendanceClient({
 }: {
   date: string;
   month: string;
-  /** Whether attendance for the selected date can still be changed (72h window). */
+  
   editable: boolean;
-  /** Whether the selected date is a training day (Mon/Wed/Fri). */
+  
   trainingDay: boolean;
   trainees: TraineeOption[];
   initialRecords: AttendanceRecord[];
@@ -113,10 +113,8 @@ export function AttendanceClient({
     [trainees]
   );
 
-  // Mark attendance: show every trainee by default, filtered as you type.
   const matched = useMemo(() => filterTrainees(sortedTrainees, query), [sortedTrainees, query]);
-  // Trainee calendar picker: searchable list of all trainees, with the
-  // currently selected trainee pinned to the top so the selection stays visible.
+
   const calendarMatches = useMemo(() => {
     const filtered = filterTrainees(sortedTrainees, calendarQuery);
     if (!selectedTraineeId) return filtered;

@@ -12,7 +12,7 @@ import { validatePassword, validateSignup } from "@/lib/validation";
 import { value, type ActionResult as BaseActionResult } from "@/lib/actions/utils";
 
 export type ActionResult = BaseActionResult & {
-  /** True when the registration code belongs to a deleted record — show the Contact-Admin prompt. */
+  
   blocked?: boolean;
 };
 
@@ -63,8 +63,7 @@ export async function registerTrainee(formData: FormData): Promise<ActionResult>
     .where(eq(trainees.registrationNumber, registrationCode))
     .limit(1);
   if (existingRegistration) {
-    // A record marked for deletion keeps its identifying details so we can
-    // block re-registration and route the person to the support desk.
+
     if (existingRegistration.status === "deleted") {
       return {
         ok: false,
@@ -76,7 +75,6 @@ export async function registerTrainee(formData: FormData): Promise<ActionResult>
     return { ok: false, error: "This registration code is already in use." };
   }
 
-  // The email must be unique across users (staff and students).
   const [emailCollision] = await db()
     .select({ id: users.id })
     .from(users)

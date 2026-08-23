@@ -22,7 +22,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Pins "now" to a local-time 2026-08-18 12:00 so date strings are zone-independent. */
 function freezeClock() {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 7, 18, 12, 0, 0));

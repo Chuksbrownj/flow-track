@@ -28,19 +28,16 @@ export type TraineeRow = {
   status: string;
 };
 
-/** traineeId -> courseId -> week -> score */
 export type ScoreGrid = Record<string, Record<string, Record<string, number>>>;
 
 const GRAND_TOTAL_TAB = "grand-total";
 
-/** Short column label, e.g. "2026-08-17" → "17 Aug". */
 function weekLabel(week: string): string {
   const [y, m, d] = week.split("-").map(Number);
   const date = new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1));
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-/** Parses a cell to a whole-number score (0–100), or null when blank/invalid. */
 function parseCell(raw: string): number | null {
   const trimmed = raw.trim();
   if (trimmed === "") return null;
@@ -55,11 +52,11 @@ export function AssessmentsClient({
   scores,
 }: {
   trainees: TraineeRow[];
-  /** Active courses — one tab per course plus a grand-total tab. */
+  
   courses: CourseOption[];
-  /** Weeks to show as columns, oldest first (current week is always included). */
+  
   weeks: string[];
-  /** Saved scores keyed by trainee id, then course id, then week. */
+  
   scores: ScoreGrid;
 }) {
   const router = useRouter();

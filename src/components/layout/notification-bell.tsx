@@ -30,7 +30,7 @@ function timeAgo(value: string): string {
 
 type NotificationBellProps = {
   count: number;
-  /** Students see in-app notifications; staff see open support tickets. */
+  
   variant: "notifications" | "tickets";
 };
 

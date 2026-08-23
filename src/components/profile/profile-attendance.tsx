@@ -24,9 +24,9 @@ export function ProfileAttendance({
   records: CalendarRecord[];
   todayStatus: string | null;
   deviceRegistered: boolean;
-  /** Whether trainees can still self check-in today (before 6pm GMT). */
+  
   checkinOpen: boolean;
-  /** Whether today is a training day (Mon/Wed/Fri). */
+  
   trainingDay: boolean;
 }) {
   const router = useRouter();
@@ -74,10 +74,6 @@ export function ProfileAttendance({
     attemptCheckIn(false, password);
   }
 
-  // Automatic check-in when the trainee opens the attendance page (their sign-in
-  // moment), but only while the 6pm window is open, today is a training day and
-  // this device is already registered. Otherwise they get the password prompt to
-  // register the device.
   useEffect(() => {
     if (autoRan.current) return;
     autoRan.current = true;
@@ -85,7 +81,7 @@ export function ProfileAttendance({
       const id = setTimeout(() => attemptCheckIn(true), 0);
       return () => clearTimeout(id);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   const canCheckIn = !todayStatus && checkinOpen && trainingDay;

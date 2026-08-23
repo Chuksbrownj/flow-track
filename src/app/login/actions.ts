@@ -9,9 +9,6 @@ import {
   type RateLimitResult,
 } from "@/lib/rate-limit";
 
-// Only FAILED attempts count toward the limits, so successful logins never
-// consume the quota — important on shared campus networks where many students
-// sign in from the same IP.
 const LOGIN_IDENTIFIER_LIMIT = 10; // failed attempts per identifier per window
 const LOGIN_IP_LIMIT = 60; // failed attempts per IP per window
 const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
@@ -23,7 +20,6 @@ export async function authenticate(
   const identifier = String(formData.get("identifier") ?? "").trim().toLowerCase();
   const ip = await clientIp();
 
-  // Gate on the current failure count — this attempt is not counted yet.
   const [byIdentifier, byIp] = await Promise.all<RateLimitResult>([
     identifier
       ? checkRateLimit(`login:identifier:${identifier}`, LOGIN_IDENTIFIER_LIMIT)
@@ -44,7 +40,7 @@ export async function authenticate(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      // Count the failure after the fact; a successful sign-in never records.
+
       await Promise.all([
         identifier
           ? recordRateLimitFailure(`login:identifier:${identifier}`, LOGIN_WINDOW_MS)

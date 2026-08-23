@@ -1,12 +1,4 @@
-/**
- * Ad-hoc end-to-end check for editing exam questions after the exam has been
- * opened/closed. Uses the real openExam/closeExam actions, then edits, adds,
- * deletes, and updates questions/details while the exam is open and closed,
- * asserting the real DB rows. Only the auth guard (requireStaff) is mocked.
- *
- * Not part of the default suite (integration config). Run with:
- *   npx vitest run --config vitest.integration.config.ts src/lib/exam-edit.integration.test.ts
- */
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { config } from "dotenv";
 config({ path: ".env.local" });
@@ -17,11 +9,8 @@ import { auditLogs, courses, examQuestions, exams, notifications, users } from "
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-// Stub the exam-available email — opening an exam must not send real mail.
 vi.mock("@/lib/email", () => ({ sendExamAvailableEmail: vi.fn(async () => true) }));
 
-// Fully mock the auth guard (next-auth fails to load under vitest). The mocked
-// actor is a real master admin so FK constraints on audit rows hold.
 vi.mock("@/lib/auth-guard", () => {
   const staff = async () => {
     const [admin] = await db()
@@ -54,7 +43,7 @@ async function cleanup() {
   for (const exam of createdExams) {
     await db().delete(examQuestions).where(eq(examQuestions.examId, exam.id)).catch(() => {});
     await db().delete(auditLogs).where(eq(auditLogs.entityId, exam.id)).catch(() => {});
-    // openExam notifies active students ("New exam available: <title>").
+
     await db()
       .delete(notifications)
       .where(eq(notifications.title, `New exam available: ${exam.title}`))
@@ -118,7 +107,6 @@ describe("exam question editing after open/close (real DB)", () => {
     const topic = await activeCourseName();
     const exam = await makeExam("Integration Exam Edit", topic);
 
-    // Add an objective question while still a draft.
     const add1 = await addExamQuestion(exam.id, objectiveForm("What is 2+2?", "1", "2"));
     expect(add1.ok).toBe(true);
     const [question] = await db()
@@ -128,11 +116,9 @@ describe("exam question editing after open/close (real DB)", () => {
       .limit(1);
     expect(question).toBeDefined();
 
-    // Real open.
     const opened = await openExam(exam.id, new Date(Date.now() + 24 * 3600_000).toISOString());
     expect(opened.ok).toBe(true);
 
-    // Edit the question while open.
     const edit = await updateExamQuestion(
       exam.id,
       question.id,
@@ -148,7 +134,6 @@ describe("exam question editing after open/close (real DB)", () => {
     expect(afterEdit.points).toBe(3);
     expect(afterEdit.correctOption).toBe(2);
 
-    // Add a written question while open.
     const writtenFd = new FormData();
     writtenFd.set("type", "written");
     writtenFd.set("prompt", "Explain your working.");
@@ -156,11 +141,9 @@ describe("exam question editing after open/close (real DB)", () => {
     const add2 = await addExamQuestion(exam.id, writtenFd);
     expect(add2.ok).toBe(true);
 
-    // Real close.
     const closed = await closeExam(exam.id);
     expect(closed.ok).toBe(true);
 
-    // Delete a question while closed (soft-delete).
     const del = await deleteExamQuestion(exam.id, question.id);
     expect(del.ok).toBe(true);
     const [deleted] = await db()
@@ -170,7 +153,6 @@ describe("exam question editing after open/close (real DB)", () => {
       .limit(1);
     expect(deleted.deletedAt).not.toBeNull();
 
-    // Update exam details while closed.
     const detailsFd = new FormData();
     detailsFd.set("title", "Integration Exam Edit Updated");
     detailsFd.set("durationMinutes", "45");
@@ -201,7 +183,6 @@ describe("exam question editing after open/close (real DB)", () => {
     expect((JSON.parse(question.correctOptions!) as number[]).sort()).toEqual([0, 2]);
     expect(JSON.parse(question.options!)).toEqual(["Red", "Green", "Blue", "Yellow"]);
 
-    // Open, then edit the answer key + options.
     const opened = await openExam(exam.id, new Date(Date.now() + 24 * 3600_000).toISOString());
     expect(opened.ok).toBe(true);
     const edit = await updateExamQuestion(

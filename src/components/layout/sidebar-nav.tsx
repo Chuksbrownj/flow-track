@@ -10,9 +10,9 @@ export function SidebarNav({
   onNavigate,
 }: {
   role: string;
-  /** Unresolved support tickets — shown as a badge on the Support item. */
+  
   openTicketCount?: number;
-  /** Called after a nav item is clicked (e.g. to close the mobile drawer). */
+  
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();

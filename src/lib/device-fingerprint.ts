@@ -27,12 +27,6 @@ function getOrCreateSalt(): string {
   return salt;
 }
 
-/**
- * Produces a stable 64-char fingerprint for the current device.
- * The fingerprint is a hash of browser/hardware signals plus a persisted
- * random salt, so it stays the same across sessions on one device but is
- * effectively unique per device/browser profile.
- */
 export async function getDeviceFingerprint(): Promise<string> {
   const source = [...collectSignals(), getOrCreateSalt()].join("|");
   const data = new TextEncoder().encode(source);

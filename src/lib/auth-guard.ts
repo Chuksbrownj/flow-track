@@ -8,14 +8,12 @@ export async function requireUser() {
   return session.user;
 }
 
-/** Master admin only. */
 export async function requireMasterAdmin() {
   const user = await requireUser();
   if (user.role !== "master_admin") redirect("/dashboard");
   return user;
 }
 
-/** Master admin or admin (trainer) — any staff member. */
 export async function requireStaff() {
   const user = await requireUser();
   if (user.role !== "master_admin" && user.role !== "admin") redirect("/portal");

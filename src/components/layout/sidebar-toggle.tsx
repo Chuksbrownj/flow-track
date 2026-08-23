@@ -14,12 +14,6 @@ import { Brand } from "./brand";
 import { SidebarNav } from "./sidebar-nav";
 import { useSidebar } from "./sidebar-context";
 
-/**
- * Desktop sidebar control (hidden on mobile, which uses `MobileNav`):
- * - Sidebar expanded → a "collapse" button that hides the fixed sidebar.
- * - Sidebar collapsed → a hamburger at the top-left that opens the nav menu
- *   as an overlay tray sliding over the content.
- */
 export function SidebarToggle({ role }: { role: string }) {
   const { collapsed, collapse } = useSidebar();
   const [trayOpen, setTrayOpen] = useState(false);

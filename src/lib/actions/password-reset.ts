@@ -25,8 +25,7 @@ export async function requestPasswordReset(
   _prevState: ResetResult | undefined,
   formData: FormData
 ): Promise<ResetResult> {
-  // Accept either an email (staff or student with email on file) or a
-  // student's registration code.
+
   const identifier = String(formData.get("identifier") ?? "").trim();
   if (!identifier) return { ok: false, error: "Enter your email or registration code." };
 
@@ -57,7 +56,7 @@ export async function requestPasswordReset(
       .limit(1);
     user = row;
   } else {
-    // Registration code → the linked student account.
+
     const [trainee] = await db()
       .select({ userId: trainees.userId, fullName: trainees.fullName })
       .from(trainees)
@@ -73,9 +72,6 @@ export async function requestPasswordReset(
     }
   }
 
-  // A student found by registration code but with no email on file cannot
-  // receive a reset link — tell them to contact a trainer (the user chose this
-  // explicit message over generic success for this case).
   if (user && !user.email) {
     return {
       ok: false,
@@ -83,7 +79,6 @@ export async function requestPasswordReset(
     };
   }
 
-  // Always report success otherwise, to avoid revealing whether an account exists.
   if (!user) return { ok: true };
 
   const token = randomBytes(32).toString("hex");

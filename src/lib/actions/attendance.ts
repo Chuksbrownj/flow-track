@@ -15,7 +15,7 @@ import { isTrainingDay } from "@/lib/date";
 import { type ActionResult as BaseActionResult } from "@/lib/actions/utils";
 
 export type ActionResult = BaseActionResult & {
-  /** True when the device is not registered and the account password is required. */
+  
   needsPassword?: boolean;
 };
 
@@ -28,15 +28,6 @@ function isFingerprint(value: string): boolean {
   return /^[0-9a-f]{64}$/.test(value);
 }
 
-/**
- * Trainee self check-in. Binds the device fingerprint + IP on first use and
- * requires the same device fingerprint and IP on every later check-in.
- * Creates a "pending" attendance record that a trainer must confirm.
- *
- * If no fingerprint is registered yet (first device, or after a trainer reset),
- * the trainee must verify with their account password before the device is
- * bound and the check-in is recorded.
- */
 export async function checkInAttendance(
   fingerprint: string,
   password?: string
@@ -64,7 +55,6 @@ export async function checkInAttendance(
     .where(and(eq(attendance.traineeId, trainee.id), eq(attendance.date, day)))
     .limit(1);
 
-  // Already signed for today — no re-sign, whatever the time.
   if (existing) {
     if (existing.status === "present" || existing.status === "absent") {
       return { ok: true, error: undefined, message: `Attendance already recorded as ${existing.status}.` };
@@ -72,7 +62,6 @@ export async function checkInAttendance(
     return { ok: true, error: undefined, message: "Already checked in — waiting for trainer confirmation." };
   }
 
-  // Attendance is only taken on training days (Mon/Wed/Fri).
   if (!isTrainingDay(day)) {
     return {
       ok: false,
@@ -80,15 +69,12 @@ export async function checkInAttendance(
     };
   }
 
-  // Sign-in stays open until 6pm GMT.
   if (!isCheckinOpen()) {
     return { ok: false, error: "Sign-in for today closed at 6pm GMT. Contact a trainer if you need help." };
   }
 
   const ip = await clientIp();
 
-  // Device has no registered fingerprint yet: require the account password to
-  // prove identity, then bind this device to the trainee.
   if (!trainee.deviceFingerprint) {
     const [holder] = await db()
       .select({ id: trainees.id })
@@ -162,9 +148,6 @@ export async function checkInAttendance(
   return { ok: true, error: undefined, message: "Checked in! A trainer will confirm your attendance." };
 }
 
-/**
- * Trainer confirmation of a pending auto check-in (works from any IP/device).
- */
 export async function confirmAttendance(
   traineeId: string,
   status: "present" | "absent",
@@ -220,9 +203,6 @@ export async function confirmAttendance(
   return { ok: true };
 }
 
-/**
- * Trainer reset of a trainee's device binding (e.g. lost device / network change).
- */
 export async function resetDeviceBinding(traineeId: string): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(traineeId)) return { ok: false, error: "Trainee not found." };
@@ -257,9 +237,6 @@ export async function resetDeviceBinding(traineeId: string): Promise<ActionResul
   return { ok: true };
 }
 
-/**
- * Manual attendance marking by a trainer (unchanged behaviour, now with audit fields).
- */
 export async function markAttendance(
   traineeId: string,
   status: "present" | "absent",

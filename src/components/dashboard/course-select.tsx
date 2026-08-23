@@ -14,10 +14,6 @@ import {
 } from "@/components/ui/select";
 import { selectMyCourse } from "@/lib/actions/courses";
 
-/**
- * First-login prompt for staff without a course. Once selected the field is
- * locked to the admin — only the master admin can change it afterwards.
- */
 export function CourseSelectBanner({ courses }: { courses: string[] }) {
   const router = useRouter();
   const [course, setCourse] = useState("");

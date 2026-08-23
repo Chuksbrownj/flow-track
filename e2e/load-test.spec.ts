@@ -1,29 +1,4 @@
-/**
- * Real-browser load test: 200 trainees take an open exam at the same time.
- *
- * Every trainee gets a real Chromium session: sign in with their registration
- * code, open the exam, answer all questions (which fires the debounced
- * answer autosaves), and submit. Sessions run through an internal concurrency
- * pool, so the browser count stays bounded while the 200 trainees overlap.
- *
- * The test creates its own exam, questions and 200 trainees in the real
- * database and removes them afterwards (including leftovers from an
- * interrupted run). It prints a LOADTEST REPORT with the measured latencies
- * and verifies every submission landed.
- *
- * Scale is tunable via env vars (LOAD_TRAINEES, LOAD_CONCURRENCY,
- * LOAD_QUESTIONS) so the same spec can drive a small smoke run or a large one.
- * A sample of trainees also navigates back to question 1 with Previous
- * question and verifies the answer is retained.
- *
- * Run against the local production build:
- *   npm run build
- *   npx next start -p 3000   (background)
- *   npx playwright test --config=playwright.load.config.ts e2e/load-test.spec.ts
- *
- * Or against the live Vercel deployment:
- *   npx playwright test --config=playwright.live.config.ts e2e/load-test.spec.ts
- */
+
 import { expect, test, type Browser } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { config } from "dotenv";
@@ -42,22 +17,15 @@ import {
   users,
 } from "@/db/schema";
 
-// Scale is tunable via env vars — the defaults are the full 200-trainee run.
 const TRAINEES = Number(process.env.LOAD_TRAINEES ?? 200);
 const CONCURRENCY = Number(process.env.LOAD_CONCURRENCY ?? 10);
 const QUESTIONS = Number(process.env.LOAD_QUESTIONS ?? 10);
 const PASSWORD = "loadtest-pass-123";
 const EXAM_TITLE = "LOADTEST Exam";
 const REG_PREFIX = "LT-";
-// The full 200-trainee run takes ~8 minutes live, longer than an interactive
-// shell is willing to wait. The spec therefore streams its progress and final
-// report to a results file (LOADTEST_RESULTS) as workers finish, so the data
-// survives even if the test runner is interrupted.
+
 const RESULTS_FILE = process.env.LOADTEST_RESULTS ?? "/tmp/loadtest-results.json";
-// Optional: stagger the very first wave so a run can separate an initial-burst
-// effect (cold starts / queueing) from per-trainee failures. Set
-// LOADTEST_STAGGER_MS to a number of milliseconds to add per trainee in the
-// first LOADTEST_STAGGER_N slots (defaults: 20000ms over the first 50).
+
 const STAGGER_MS = Number(process.env.LOADTEST_STAGGER_MS ?? 0);
 const STAGGER_N = Number(process.env.LOADTEST_STAGGER_N ?? 50);
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -83,8 +51,7 @@ async function cleanup() {
       await database.delete(auditLogs).where(eq(auditLogs.entityId, exam.id));
       await database.delete(exams).where(eq(exams.id, exam.id));
     }
-    // Any leftover load-test accounts from an interrupted run, so a broken run
-    // never leaves 200 test users behind in the production database.
+
     const leftover = await database
       .select({ id: trainees.id, userId: trainees.userId })
       .from(trainees)
@@ -112,7 +79,6 @@ test.beforeAll(async () => {
 
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
 
-  // An open exam with QUESTIONS objective questions.
   const [course] = await database.select().from(courses).where(eq(courses.active, true)).limit(1);
   const [exam] = await database
     .insert(exams)
@@ -140,7 +106,6 @@ test.beforeAll(async () => {
     }))
   );
 
-  // 200 trainee accounts (shared hash is fine for throwaway test data).
   const usersRows = Array.from({ length: TRAINEES }, (_, i) => ({
     name: `LT Trainee ${i + 1}`,
     email: null,
@@ -178,7 +143,6 @@ type RunResult = {
   error: string | null;
 };
 
-/** One trainee's full flow in their own browser context. */
 async function traineeRun(
   browser: Browser,
   registrationNumber: string,
@@ -200,13 +164,10 @@ async function traineeRun(
     const tOpen = Date.now();
     await card.getByRole("button", { name: "Start exam" }).click();
 
-    // The first-minute start burst queues on serverless cold starts (the start
-    // action loads the session + questions + creates the submission), so allow
-    // generous time for the very first question to appear.
     await page.getByText("What is the answer to question 1?").waitFor({ timeout: 60_000 });
 
     for (let q = 1; q <= QUESTIONS; q += 1) {
-      // Select the "A Alpha" option (correct answer for every question).
+
       await page.getByRole("button", { name: /Alpha/ }).first().click();
       if (q < QUESTIONS) {
         await page.getByRole("button", { name: "Next question" }).click();
@@ -215,7 +176,7 @@ async function traineeRun(
           .waitFor({ timeout: 30_000 });
       }
     }
-    // A sampled trainee exercises Previous question: answer Q1 is retained.
+
     if (checkPrevious && QUESTIONS >= 2) {
       await page.getByRole("button", { name: "Previous question" }).click();
       await page.getByText("What is the answer to question 1?").waitFor({ timeout: 30_000 });
@@ -258,7 +219,7 @@ test("200 trainees take the exam concurrently", async ({ browser }) => {
     while (true) {
       const i = cursor++;
       if (i >= TRAINEES) return;
-      // Optional stagger for the first wave (isolates burst effects).
+
       if (STAGGER_MS > 0 && i < STAGGER_N) {
         await new Promise((resolve) => setTimeout(resolve, STAGGER_MS));
       }
@@ -267,7 +228,7 @@ test("200 trainees take the exam concurrently", async ({ browser }) => {
       done += 1;
       if (done % 20 === 0) {
         console.log(`LOADTEST progress: ${done}/${TRAINEES} done`);
-        // Keep an incremental tally so interrupted runs still leave evidence.
+
         try {
           const failed = results.filter((r) => r && !r.ok).length;
           appendFileSync(
@@ -275,7 +236,7 @@ test("200 trainees take the exam concurrently", async ({ browser }) => {
             `${new Date().toISOString()} progress=${done}/${TRAINEES} failed=${failed}\n`
           );
         } catch {
-          /* best effort */
+          
         }
       }
     }
@@ -289,7 +250,6 @@ test("200 trainees take the exam concurrently", async ({ browser }) => {
   const active = results.filter((r) => r.ok).map((r) => r.activeMs);
   const total = results.filter((r) => r.ok).map((r) => r.totalMs);
 
-  // DB ground truth: every trainee's submission must have landed as submitted.
   const database = db();
   const [submittedRow] = examId
     ? await database

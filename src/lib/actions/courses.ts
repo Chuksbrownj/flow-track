@@ -10,7 +10,6 @@ import { isValidCourse } from "@/lib/courses";
 
 import { value, type ActionResult } from "@/lib/actions/utils";
 
-/** Master admin: add a new course to the programme (score sheet + exams). */
 export async function addCourse(formData: FormData): Promise<ActionResult> {
   const admin = await requireMasterAdmin();
 
@@ -43,11 +42,6 @@ export async function addCourse(formData: FormData): Promise<ActionResult> {
   return { ok: true, message: `Course “${name}” added. It now appears in the score sheet and exams.` };
 }
 
-/**
- * Self-service course selection for staff. Admins (and master admins acting as
- * trainers) pick their own course on first login. The field is locked after the
- * first selection — only a master admin can change it (via the Staff page).
- */
 export async function selectMyCourse(courseName: string): Promise<ActionResult> {
   const user = await requireUser();
   if (user.role !== "admin" && user.role !== "master_admin") {
@@ -65,7 +59,7 @@ export async function selectMyCourse(courseName: string): Promise<ActionResult> 
   if (!row) return { ok: false, error: "Account not found." };
 
   if (row.topic && row.topic !== name) {
-    // Already selected — only the master admin can change it now.
+
     return { ok: false, error: `Your course is locked to ${row.topic}. Only the master admin can change it.` };
   }
 

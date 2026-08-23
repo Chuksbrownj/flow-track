@@ -43,7 +43,7 @@ export type ExamResult = {
   totalPoints: number;
   writtenScore: number | null;
   percent: number | null;
-  /** True when the full submission has been graded (auto + reviewed written). */
+  
   graded: boolean;
 };
 
@@ -62,10 +62,6 @@ export type ExamSession = {
   result?: ExamResult;
 };
 
-// Per-user abuse limits for the exam-taking actions. Generous for legitimate
-// use (the player's autosave is debounced; a trainee submits once) but they
-// stop scripted hammering — each submit would otherwise re-run background
-// LLM grading and write a DB row per save.
 const EXAM_SAVE_LIMIT = 60; // autosaves per minute
 const EXAM_SAVE_WINDOW_MS = 60_000;
 const EXAM_VIOLATION_LIMIT = 30; // window-switch records per minute
@@ -151,10 +147,6 @@ export async function createExam(formData: FormData): Promise<ActionResult & { i
   }
 }
 
-/**
- * Parses an uploaded question file (CSV/Excel/PDF/Word/Markdown) and returns
- * the questions for admin review — nothing is saved yet.
- */
 export async function previewQuestionFile(
   formData: FormData
 ): Promise<ActionResult & { questions?: ImportedQuestion[] }> {
@@ -179,10 +171,6 @@ export async function previewQuestionFile(
   return { ok: true, questions: result.questions };
 }
 
-/**
- * Saves reviewed questions into an exam. The questions were parsed and shown
- * in the preview step, but the server re-validates them before inserting.
- */
 export async function importQuestions(
   examId: string,
   questions: ImportedQuestion[]
@@ -282,7 +270,6 @@ function parseQuestionForm(
   return { ok: true, input: { type, prompt, options, correctOption, correctOptions, points } };
 }
 
-/** Adds one question to an exam (form-based question builder). */
 export async function addExamQuestion(
   examId: string,
   formData: FormData
@@ -321,7 +308,6 @@ export async function addExamQuestion(
   return { ok: true, message: "Question added." };
 }
 
-/** Updates an existing question's text, options, answer key, and points. */
 export async function updateExamQuestion(
   examId: string,
   questionId: string,
@@ -411,7 +397,6 @@ export async function updateExamDetails(examId: string, formData: FormData): Pro
   return { ok: true };
 }
 
-/** Soft-deletes a question. Grades already recorded stay intact. */
 export async function deleteExamQuestion(examId: string, questionId: string): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(examId) || !isUuid(questionId)) return { ok: false, error: "Question not found." };
@@ -448,10 +433,6 @@ export async function deleteExamQuestion(examId: string, questionId: string): Pr
   return { ok: true, message: "Question deleted." };
 }
 
-/**
- * Soft-deletes an exam. Works for any status (draft, open, closed) and never
- * removes submissions or grades — they stay intact for reporting.
- */
 export async function deleteExam(examId: string): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(examId)) return { ok: false, error: "Exam not found." };
@@ -485,7 +466,6 @@ export async function deleteExam(examId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** Notifies every student with an active trainee profile about a newly opened exam. */
 async function notifyTraineesAboutExam(exam: { id: string; title: string; topic: string }) {
   try {
     const studentRows = await db()
@@ -504,7 +484,6 @@ async function notifyTraineesAboutExam(exam: { id: string; title: string; topic:
       studentRows.map((student) => ({ userId: student.id, title, body, link }))
     );
 
-    // Best-effort emails — a missing Brevo key must not fail opening the exam.
     await Promise.allSettled(
       studentRows
         .filter((student) => student.email)
@@ -595,10 +574,6 @@ export async function closeExam(examId: string): Promise<ActionResult> {
   return { ok: true, message: "Exam closed." };
 }
 
-/**
- * Reopens a closed exam so trainees can continue or retake it. The window is
- * restarted from now (24h if the original close time already passed).
- */
 export async function reopenExam(examId: string): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(examId)) return { ok: false, error: "Exam not found." };
@@ -700,7 +675,7 @@ async function loadSession(exam: (typeof exams.$inferSelect), traineeId: string)
       autoScore,
       totalPoints,
       writtenScore,
-      // Written-only exams have no auto-grade until the trainer marks them.
+
       percent:
         graded || hasAutoGradable
           ? percentOf((autoScore ?? 0) + (writtenScore ?? 0), totalPoints)
@@ -747,7 +722,7 @@ export async function startExam(examId: string): Promise<ActionResult & { sessio
         totalPoints,
       });
     } catch {
-      // A concurrent start already created the submission — resume it below.
+
     }
 
     const session = await loadSession(exam, trainee.id);
@@ -755,15 +730,9 @@ export async function startExam(examId: string): Promise<ActionResult & { sessio
     return { ok: true, session: session ?? undefined };
   }
 
-  // Submitted/graded exams are returned for result display (no re-taking).
   return { ok: true, session: existing };
 }
 
-/**
- * Lightweight status check the exam player polls so it can auto-submit the
- * moment an exam is closed by staff or its window ends — instead of relying on
- * Escape/anti-cheat heuristics. One cheap indexed lookup per poll.
- */
 export async function getExamOpenStatus(examId: string): Promise<{ open: boolean }> {
   const user = await requireUser();
   if (!isUuid(examId) || user.role !== "student") return { open: false };
@@ -785,8 +754,6 @@ export async function saveAnswer(
   if (!isUuid(examId)) return { ok: false, error: "Exam not found." };
   if (user.role !== "student") return { ok: false, error: "Only students can take exams." };
 
-  // The player autosaves on every answer/navigation (debounced), so legitimate
-  // use is well under this; it only trips scripted abuse.
   const limited = await rateLimit(`exam:save:${user.id}`, EXAM_SAVE_LIMIT, EXAM_SAVE_WINDOW_MS);
   if (!limited.ok) return { ok: false, error: "Too many saves. Try again shortly." };
 
@@ -875,7 +842,6 @@ export async function recordViolation(examId: string): Promise<ActionResult & { 
   return { ok: true, violations };
 }
 
-/** Auto-grades one question's answer. Returns earned points. */
 function autoGradeQuestion(
   question: { type: string; correctOption: number | null; correctOptions: string | null; points: number },
   answer: string | undefined
@@ -907,13 +873,6 @@ function autoGradeQuestion(
   return 0;
 }
 
-/**
- * Mirrors a final exam score into the weekly score sheet (`assessment_scores`)
- * so it shows in the trainee's "Latest Assessments" and counts toward their
- * GPA/credits — the score sheet is what the portal reads, not the exam
- * submissions. Best-effort: a failure here must never fail the grade/submit
- * action itself.
- */
 async function syncExamScoreToSheet(
   submission: {
     traineeId: string;
@@ -937,8 +896,7 @@ async function syncExamScoreToSheet(
       (((submission.autoScore ?? 0) + (submission.writtenScore ?? 0)) / total) * 100
     );
     const score = Math.max(0, Math.min(100, raw));
-    // Attribute the exam to the week it was taken (the score sheet is keyed by
-    // the Monday of each week).
+
     const week = weekKey(submission.submittedAt ?? new Date());
 
     await db()
@@ -958,8 +916,6 @@ export async function submitExam(examId: string): Promise<ActionResult & { resul
   if (!isUuid(examId)) return { ok: false, error: "Exam not found." };
   if (user.role !== "student") return { ok: false, error: "Only students can take exams." };
 
-  // A trainee submits once; this only catches a runaway client or scripted
-  // abuse hammering submit (each call would otherwise re-run LLM grading).
   const limited = await rateLimit(`exam:submit:${user.id}`, EXAM_SUBMIT_LIMIT, EXAM_SUBMIT_WINDOW_MS);
   if (!limited.ok) return { ok: false, error: "You already submitted. Refresh to see your result." };
 
@@ -1010,17 +966,11 @@ export async function submitExam(examId: string): Promise<ActionResult & { resul
     autoScore += autoGradeQuestion(question, answers[question.id]);
   }
 
-  // Written-only exams have nothing to auto-grade yet; don't show/write 0%.
   const hasAutoGradable = questionRows.some(
     (question) => question.type === "objective" || question.type === "multiple"
   );
   const percent = hasAutoGradable ? percentOf(autoScore, submission.totalPoints) : null;
 
-  // FEAT-06: first-pass LLM suggestion for written questions. Grading runs in
-  // the background AFTER this response is sent (via `after()`), so the submit
-  // path never waits on the LLM — under load, submissions stay instant and the
-  // suggestions appear in the trainer's review dialog moments later. Best
-  // effort: if the LLM is unavailable the trainer grades manually.
   const writtenQuestions = questionRows.filter((question) => question.type === "written");
 
   try {
@@ -1044,8 +994,7 @@ export async function submitExam(examId: string): Promise<ActionResult & { resul
       suggestWrittenGradesInBackground(submissionId, writtenQuestions, answerSnapshot)
     );
   } else {
-    // Fully auto-graded (no written answers) — the score is final on submit, so
-    // mirror it into the weekly score sheet right away.
+
     await syncExamScoreToSheet(
       {
         traineeId: submission.traineeId,
@@ -1139,8 +1088,6 @@ export async function gradeWritten(
     return { ok: false, error: "Could not save the grades. Try again." };
   }
 
-  // Now that the written answers are graded, mirror the final exam score into
-  // the weekly score sheet so it appears in the trainee's "Latest Assessments".
   await syncExamScoreToSheet(
     {
       traineeId: submission.traineeId,

@@ -48,8 +48,6 @@ export default async function PortalPage() {
       .limit(3),
   ]);
 
-  // Latest score per course — latestRows is already ordered newest week first,
-  // so the first row seen for each course is its most recent assessment.
   const latestByCourse = new Map<string, { week: string; score: number }>();
   for (const row of latestRows) {
     if (!latestByCourse.has(row.courseId)) {
@@ -62,13 +60,12 @@ export default async function PortalPage() {
     score: entry.score,
   }));
 
-  // GPA / Credits are cumulative across every recorded week, not just the latest.
   const recorded = latestRows.map((row) => row.score);
   const average =
     recorded.length === 0
       ? null
       : Math.round((recorded.reduce((sum, value) => sum + value, 0) / recorded.length) * 10) / 10;
-  // Each course a trainee has been assessed in earns 3 credits (of 60).
+
   const earnedCredits = latestByCourse.size * 3;
 
   const isPending = trainee.status === "pending";

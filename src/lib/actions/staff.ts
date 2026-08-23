@@ -14,7 +14,6 @@ import { recordAudit } from "@/lib/audit";
 
 import { value, type ActionResult } from "@/lib/actions/utils";
 
-/** Staff roles: admin (trainer) and master_admin. */
 const STAFF_ROLES = ["admin", "master_admin"];
 
 export async function createStaff(formData: FormData): Promise<ActionResult> {
@@ -31,8 +30,7 @@ export async function createStaff(formData: FormData): Promise<ActionResult> {
   if (input.name.length < 3) return { ok: false, error: "Name is required (at least 3 characters)." };
   if (!isValidEmail(input.email)) return { ok: false, error: "Please enter a valid email address." };
   if (!STAFF_ROLES.includes(input.role)) return { ok: false, error: "Please choose a valid role." };
-  // Admins (and master admins acting as trainers) pick their own course on
-  // first login, so the topic is optional here.
+
   if (input.topic && !(await isValidCourse(input.topic))) {
     return { ok: false, error: "Please choose a valid course." };
   }
@@ -67,7 +65,6 @@ export async function createStaff(formData: FormData): Promise<ActionResult> {
     summary: `Created ${input.role === "master_admin" ? "master admin" : "admin"} account ${input.name} (${input.email})`,
   });
 
-  // Let the new staff member know their login details.
   let sent = false;
   try {
     sent = await sendAccountCredentialsEmail(input.email, input.name, input.email, input.password);
@@ -102,7 +99,6 @@ export async function updateStaff(userId: string, formData: FormData): Promise<A
   const [target] = await db().select().from(users).where(eq(users.id, userId)).limit(1);
   if (!target) return { ok: false, error: "Staff account not found." };
 
-  // The master admin cannot change their own role or leave the system without any master admin.
   if (admin.id === target.id) {
     if (role !== target.role) return { ok: false, error: "You cannot change your own role." };
   }
@@ -143,7 +139,6 @@ export async function updateStaff(userId: string, formData: FormData): Promise<A
   return { ok: true };
 }
 
-/** Master admin promotes an admin (trainer) to master admin. */
 export async function promoteToMasterAdmin(userId: string): Promise<ActionResult> {
   const admin = await requireMasterAdmin();
   if (!isUuid(userId)) return { ok: false, error: "Staff account not found." };
@@ -156,8 +151,7 @@ export async function promoteToMasterAdmin(userId: string): Promise<ActionResult
   }
 
   try {
-    // A master admin can keep their trainer course (Update 15) — the topic is
-    // not cleared on promotion.
+
     await db().update(users).set({ role: "master_admin" }).where(eq(users.id, userId));
   } catch {
     return { ok: false, error: "Could not promote this admin. Try again." };

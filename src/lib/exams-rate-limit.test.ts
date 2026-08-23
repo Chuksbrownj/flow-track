@@ -1,4 +1,4 @@
-// @vitest-environment node
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -10,8 +10,6 @@ vi.mock("@/lib/auth-guard", () => ({
   requireMasterAdmin: vi.fn(),
 }));
 
-// The actions rate-limit BEFORE touching the database, so a rate-limited call
-// must fail fast without a single query.
 vi.mock("@/db/client", () => ({
   db: () => ({
     select: () => ({
@@ -22,12 +20,11 @@ vi.mock("@/db/client", () => ({
 
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn() }));
 
-// Import after the mocks are registered so the actions see the mocked deps.
 import { recordViolation, saveAnswer, submitExam } from "@/lib/actions/exams";
 import { rateLimit } from "@/lib/rate-limit";
 
 const USER_ID = "student-1";
-// The actions validate the exam id before rate-limiting, so use a real UUID.
+
 const EXAM_ID = "00000000-0000-0000-0000-000000000001";
 
 beforeEach(() => {
@@ -69,8 +66,6 @@ describe("exam actions respect per-user rate limits", () => {
   it("lets an unlimited user through to the normal flow", async () => {
     const result = await saveAnswer(EXAM_ID, { q1: "a" }, 1);
 
-    // Not rate-limited → proceeds past the guard (returns the "Exam not found"
-    // error from the mocked empty DB, proving the rate limiter didn't block).
     expect(result).toEqual({ ok: false, error: "Exam not found." });
     expect(rateLimit).toHaveBeenCalledTimes(1);
   });

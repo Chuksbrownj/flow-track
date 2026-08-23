@@ -23,10 +23,7 @@ import {
 
 const MAX_VIOLATIONS = 3;
 const VIOLATION_COOLDOWN_MS = 2000;
-// Escape is fully deactivated: it no longer submits or counts against the
-// trainee, and we fight the browser's forced fullscreen exit by re-entering
-// fullscreen automatically. A submission only happens when the trainee submits
-// themselves, when staff close the exam, or when the exam's time runs out.
+
 const CLOSE_POLL_MS = 10_000;
 const FULLSCREEN_RETRY_MS = 250;
 const FULLSCREEN_RETRY_ATTEMPTS = 8; // ~2s — covers the browser's Escape cooldown
@@ -55,7 +52,7 @@ function enterFullscreen() {
   };
   const request = element.requestFullscreen ?? element.webkitRequestFullscreen;
   request?.call(element).catch(() => {
-    /* fullscreen may be unsupported (e.g. iOS) — visibility tracking still works */
+    
   });
 }
 
@@ -94,9 +91,6 @@ export function ExamPlayer({
   const finished =
     session.status === "submitted" || session.status === "graded" || result !== null;
 
-  // The anti-cheat listeners are registered once on mount, so they would
-  // otherwise keep reading the first render's `finished` value and could
-  // double-submit from the result screen. Keep it in a ref instead.
   const finishedRef = useRef(finished);
   useEffect(() => {
     finishedRef.current = finished;
@@ -106,16 +100,12 @@ export function ExamPlayer({
     onDoneRef.current = onDone;
   });
 
-  // After a fresh submission, send the trainee back to the assessments list
-  // automatically instead of leaving them on the result screen.
   useEffect(() => {
     if (!result) return;
     const timer = setTimeout(() => onDoneRef.current(), 2500);
     return () => clearTimeout(timer);
   }, [result]);
 
-  // Exam-mode lockdown while an attempt is in progress: strip the app chrome
-  // and block copy/paste/context-menu so only the exam is interactable.
   useEffect(() => {
     if (finished) return;
 
@@ -182,7 +172,7 @@ export function ExamPlayer({
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       void saveAnswer(session.examId, nextAnswers, nextIndex).catch(() => {
-        /* autosave failures are non-fatal; the next save will retry */
+        
       });
     }, 2000);
   }
@@ -194,7 +184,6 @@ export function ExamPlayer({
     scheduleSave(next, index);
   }
 
-  /** Toggles one option of a multiple-answer question (stored as a JSON array). */
   function toggleOption(questionId: string, optionIndex: number) {
     if (finished) return;
     let selected: number[] = [];
@@ -227,12 +216,9 @@ export function ExamPlayer({
     setIndex(prevIndex);
   }
 
-  // Countdown + fullscreen + anti-cheat listeners.
   useEffect(() => {
     enterFullscreen();
 
-    // A stored session for an already-submitted attempt can be opened again
-    // (e.g. "View result"). Never re-run the countdown or auto-submit for it.
     const alreadyFinished = session.status === "submitted" || session.status === "graded";
     if (alreadyFinished) return undefined;
 
@@ -257,9 +243,6 @@ export function ExamPlayer({
       }
     }, 1000);
 
-    // Poll the exam's open status so a trainee is auto-submitted the moment
-    // staff close the exam (or the global close time passes). Lightweight and
-    // idempotent — it never double-submits thanks to submittingRef/finishedRef.
     const pollClosed = setInterval(() => {
       if (submittingRef.current || finishedRef.current) return;
       void getExamOpenStatus(session.examId).then(({ open }) => {
@@ -273,8 +256,7 @@ export function ExamPlayer({
       if (document.visibilityState === "hidden") handleViolation();
     };
     const onBlur = () => handleViolation();
-    // A click while out of fullscreen is a user gesture, so the browser
-    // accepts a fullscreen request immediately.
+
     const onPointerDown = () => {
       const doc = document as Document & { webkitFullscreenElement?: Element | null };
       if (!document.fullscreenElement && !doc.webkitFullscreenElement) {
@@ -284,15 +266,12 @@ export function ExamPlayer({
     const onContextMenu = (event: MouseEvent) => {
       event.preventDefault();
     };
-    // Escape is inert: swallow its default and let the fullscreenchange handler
-    // below pull the trainee straight back into fullscreen.
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
     };
-    // The browser force-exits fullscreen on Escape and ignores fullscreen
-    // requests for ~1s afterwards, so retry every 250ms until we're back in
-    // (or give up after ~2s — the exam keeps running either way).
+
     let reenterTimer: ReturnType<typeof setTimeout> | null = null;
     const onFullscreenChange = () => {
       const doc = document as Document & { webkitFullscreenElement?: Element | null };
@@ -332,7 +311,7 @@ export function ExamPlayer({
       document.removeEventListener("webkitfullscreenchange", onFullscreenChange);
       exitFullscreen();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   if (finished) {

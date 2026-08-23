@@ -24,10 +24,6 @@ export async function getContactDetails(): Promise<ContactDetails> {
   return { email: trainee?.email ?? null, phone: trainee?.phone ?? null };
 }
 
-/**
- * Students update their own email and phone number from their profile.
- * Registration code and name are locked and cannot be changed here.
- */
 export async function updateContactDetails(input: {
   email: string;
   phone: string;
@@ -52,7 +48,6 @@ export async function updateContactDetails(input: {
     .limit(1);
   if (!trainee) return { ok: false, error: "No trainee profile is linked to this account." };
 
-  // Guard against email collisions with staff accounts or other students.
   if (email) {
     const [collision] = await db()
       .select({ id: users.id })
@@ -69,7 +64,7 @@ export async function updateContactDetails(input: {
       .update(trainees)
       .set({ email: email || null, phone, updatedAt: new Date() })
       .where(eq(trainees.id, trainee.id));
-    // Keep the login/email record in sync so password resets reach the student.
+
     await db()
       .update(users)
       .set({ email: email || null })

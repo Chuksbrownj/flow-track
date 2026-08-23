@@ -1,13 +1,4 @@
-/**
- * First-pass LLM suggestion for written (theory) exam answers.
- *
- * The suggested grades are never final: they are stored on the submission and
- * shown to the trainer in the review queue, who approves or overrides each one.
- * Only the reviewed grade is shown to the trainee.
- *
- * Fully optional — if GEMINI_API_KEY is not set or the call fails, the trainer
- * grades manually (the app never depends on the LLM being available).
- */
+
 
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, isNull, lt } from "drizzle-orm";
@@ -22,15 +13,6 @@ export type WrittenQuestionForLlm = {
 
 const MAX_ATTEMPTS = 2;
 
-/**
- * Suggests LLM grades for one submission's written answers and stores them on
- * the row. Runs in the background AFTER the trainee's submit response is sent
- * (via Next's `after()`), so the submit path never waits on the LLM.
- *
- * Best-effort: a missing key, a failed call, or a race with the trainer
- * grading manually leaves llmGrades null and the trainer grades by hand — the
- * app never depends on the LLM being available.
- */
 export async function suggestWrittenGradesInBackground(
   submissionId: string,
   questions: WrittenQuestionForLlm[],
@@ -43,8 +25,7 @@ export async function suggestWrittenGradesInBackground(
     const [updated] = await db()
       .update(examSubmissions)
       .set({ llmGrades: JSON.stringify(llmGrades) })
-      // Only fill suggestions while the submission still awaits grading — a
-      // trainer who already saved grades must not be overwritten.
+
       .where(and(eq(examSubmissions.id, submissionId), eq(examSubmissions.status, "submitted")))
       .returning({ id: examSubmissions.id });
     if (updated) revalidatePath("/assessments");
@@ -53,16 +34,6 @@ export async function suggestWrittenGradesInBackground(
   }
 }
 
-/**
- * Backfills LLM grade suggestions for submissions whose background grading was
- * skipped (the submit-time `after()` task was interrupted, or Gemini failed
- * transiently). Finds submitted, still-ungraded submissions that have no
- * suggestion yet and grades a bounded batch per run, so a single cron
- * invocation stays inside the serverless duration budget.
- *
- * Only touches submissions submitted more than 15 minutes ago, so one whose
- * background grading is still in flight is never graded twice.
- */
 export async function sweepPendingLlmGrades(options?: {
   limit?: number;
   concurrency?: number;
@@ -81,8 +52,7 @@ export async function sweepPendingLlmGrades(options?: {
       and(
         eq(examSubmissions.status, "submitted"),
         isNull(examSubmissions.llmGrades),
-        // Give the submit-time background task time to finish before we
-        // duplicate its work.
+
         lt(examSubmissions.submittedAt, new Date(Date.now() - 15 * 60_000))
       )
     )
@@ -133,10 +103,6 @@ export async function sweepPendingLlmGrades(options?: {
   return { processed };
 }
 
-/**
- * Asks Gemini to suggest a score (0..points) for each written answer.
- * Returns a {questionId: score} map, or null when the LLM is unavailable.
- */
 export async function suggestWrittenGrades(
   questions: WrittenQuestionForLlm[],
   answers: Record<string, string>
@@ -198,7 +164,6 @@ export async function suggestWrittenGrades(
   return null;
 }
 
-/** Extracts a {questionId: number} map from whatever Gemini returns. */
 export function parseGradeJson(text: string): Record<string, number> | null {
   const match = text.match(/\{[\s\S]*\}/);
   if (!match) return null;
@@ -215,10 +180,6 @@ export function parseGradeJson(text: string): Record<string, number> | null {
   }
 }
 
-/**
- * Sanitizes LLM suggestions against the actual question list, so an LLM that
- * invents question ids or out-of-range scores can never corrupt grading.
- */
 export function sanitizeLlmGrades(
   raw: Record<string, number> | null,
   questions: WrittenQuestionForLlm[]

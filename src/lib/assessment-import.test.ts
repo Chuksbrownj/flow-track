@@ -7,7 +7,6 @@ import { questionTemplateCsv } from "@/lib/question-template";
 
 const HEADER = "type,question,optionA,optionB,optionC,optionD,correct,points";
 
-/** Buffer → ArrayBuffer so the value is assignable to BlobPart under strict TS. */
 function bufferToArrayBuffer(buffer: Buffer): ArrayBuffer {
   return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;
 }
@@ -31,12 +30,6 @@ function escapeXml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/**
- * Builds a .docx from a list of paragraphs (one <w:p> per entry, blank for
- * empty paragraphs). Pass each line as its own paragraph to mimic standard
- * Word documents, or join a question's lines with "\n" inside one paragraph
- * for the literal-newline layout.
- */
 async function docxFile(paragraphs: string[], name = "questions.docx"): Promise<File> {
   const zip = new JSZip();
   zip.file(
@@ -118,7 +111,7 @@ describe("parseQuestionFile — CSV", () => {
   it("parses multiple-answer questions (correct lists several letters)", async () => {
     const content = [
       HEADER,
-      // The correct column holds a comma, so it must be quoted (as the template does).
+
       'multiple,"Which of these are primary colours?",Red,Green,Blue,Yellow,"A,C",2',
     ].join("\n");
 
@@ -418,10 +411,6 @@ describe("parseQuestionFile — Word (.docx)", () => {
   });
 });
 
-/**
- * Builds a PDF with one text line per entry (via pdf-lib). Long papers span
- * multiple pages (~25 lines each) so text is never drawn off-page.
- */
 async function pdfFile(lines: string[], name = "questions.pdf"): Promise<File> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -703,7 +692,7 @@ describe("parseQuestionFile — document structure is skipped", () => {
 
     expect(result.ok).toBe(true);
     expect(result.imported).toBe(60);
-    // The paper's own numbering is stripped, not duplicated in the preview.
+
     expect(result.questions?.[59]).toMatchObject({
       type: "objective",
       prompt: "What is the answer to question 60?",
@@ -732,9 +721,7 @@ describe("parseQuestionFile — document structure is skipped", () => {
   });
 
   it("strips double-printed numbers and keeps every question after blank answer spaces", async () => {
-    // Word papers often print the number twice (an auto-number plus a typed
-    // number) and separate written questions with blank "Answer: ___" lines.
-    // The blank answer spaces must not truncate the paper or become questions.
+
     const content = [
       "12. 12. Explain the difference between RGB and CMYK color modes and give one use for each.",
       "Answer: _______________________________________________________________",
@@ -910,7 +897,7 @@ describe("parseQuestionFile — HTML", () => {
 <html><head>
 <meta charset="utf-8">
 <style>.c2 { font-weight: 700; }</style>
-<script>(function(){ /* analytics */ })();</script>
+<script>(function(){  })();</script>
 </head><body>
 <p class="c0"><span>MODULE 1 EXAM</span></p>
 <p>What colour model is used for print?</p>
@@ -1276,10 +1263,6 @@ describe("parseQuestionFile — Word (.doc)", () => {
   });
 });
 
-/**
- * Lines of a realistic 100-question paper: headers and numbered instructions
- * up front (which must be dropped), then 100 numbered objective questions.
- */
 function hundredQuestionPaperLines(): string[] {
   const lines = [
     "MODULE 1 EXAMINATION",
@@ -1302,14 +1285,14 @@ function hundredQuestionPaperLines(): string[] {
 
 describe("parseQuestionFile — large papers (100 questions)", () => {
   it("parses a 100-question .docx paper end to end", async () => {
-    // One paragraph per line, like a standard Word document.
+
     const file = await docxFile(hundredQuestionPaperLines());
     const result = await parseQuestionFile(file);
 
     expect(result.ok).toBe(true);
     expect(result.imported).toBe(100);
     expect(result.questions).toHaveLength(100);
-    // Headers and instructions are dropped — only real questions come through.
+
     expect(result.questions?.every((question) => question.type === "objective")).toBe(true);
     expect(result.questions?.[0]).toMatchObject({
       type: "objective",

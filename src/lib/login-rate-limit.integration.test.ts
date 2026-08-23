@@ -1,15 +1,4 @@
-/**
- * Integration tests for the login rate-limit flow against a REAL database.
- *
- * Run with `npm run test:integration` (separate vitest config). Uses
- * `DATABASE_URL` from `.env.local` when present and SKIPS otherwise, so CI
- * without a database is unaffected. Writes only uniquely-prefixed
- * `rate_limits` rows and deletes them afterwards.
- *
- * The `authenticate` action is tested with only `signIn` mocked — the real
- * `checkRateLimit` / `recordRateLimitFailure` calls hit the actual database,
- * and the NextAuth handshake itself is out of scope for vitest.
- */
+
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -18,11 +7,10 @@ import { authenticate } from "@/app/login/actions";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
 
-// Load .env.local like scripts/seed.ts does, so local runs hit the real DB.
 try {
   process.loadEnvFile(".env.local");
 } catch {
-  // CI or no local env file — the describe blocks below will skip.
+
 }
 
 vi.mock("@/auth", () => ({ signIn: vi.fn() }));
@@ -34,7 +22,7 @@ vi.mock("next-auth", () => {
 });
 vi.mock("@/lib/rate-limit", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/rate-limit")>();
-  // Fixed IP so the login action's ip-based key is deterministic.
+
   return { ...actual, clientIp: async () => "198.51.100.10" };
 });
 
@@ -106,7 +94,7 @@ describeWithDb("checkRateLimit / recordRateLimitFailure against a real database"
     await clear(key);
 
     expect((await checkRateLimit(key, 2)).ok).toBe(true);
-    // A pure check must not create a counter row.
+
     const afterCheck = await db()
       .select({ count: rateLimits.count })
       .from(rateLimits)
@@ -132,7 +120,7 @@ describeWithDb("checkRateLimit / recordRateLimitFailure against a real database"
     await sleep(windowMs + 400);
     await recordRateLimitFailure(key, windowMs); // expired -> reset to count 1
     expect((await checkRateLimit(key, 1)).ok).toBe(true);
-    // And the counter did not keep climbing past the reset.
+
     const [row] = await db()
       .select({ count: rateLimits.count })
       .from(rateLimits)
@@ -164,7 +152,6 @@ describeWithDb("authenticate login rate-limit flow (real DB, signIn mocked)", ()
       expect(message).toBe("Invalid email/registration code or password.");
     }
 
-    // Attempt #12 is gated by the identifier limiter BEFORE signIn runs.
     const blocked = await authenticate(undefined, loginForm(identifier, "wrong"));
     expect(blocked).toMatch(/Too many sign-in attempts/);
     expect(vi.mocked(signIn)).toHaveBeenCalledTimes(11);

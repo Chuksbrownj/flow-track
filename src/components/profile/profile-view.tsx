@@ -101,7 +101,6 @@ export function ProfileView({
     }
   }
 
-  // Preload contact details so the edit dialog opens with current values.
   useEffect(() => {
     let active = true;
     getContactDetails()

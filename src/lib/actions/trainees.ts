@@ -32,8 +32,6 @@ export async function createTrainee(formData: FormData): Promise<ActionResult> {
   const validationError = validateTrainee(input);
   if (validationError) return { ok: false, error: validationError };
 
-  // The password becomes the trainee's login credential (registration number
-  // or email + this password), so it is required when an admin creates them.
   const passwordError = validatePassword(password);
   if (passwordError) return { ok: false, error: passwordError };
   if (password !== confirmPassword) return { ok: false, error: "Passwords do not match." };
@@ -51,7 +49,6 @@ export async function createTrainee(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: "A trainee with this registration number already exists." };
   }
 
-  // The email must be unique across all accounts (staff and students).
   if (input.email) {
     const [emailCollision] = await db()
       .select({ id: users.id })
@@ -67,7 +64,7 @@ export async function createTrainee(formData: FormData): Promise<ActionResult> {
   let createdUserId: string | null = null;
   let createdId: string | null = null;
   try {
-    // Create the login account first, then link the trainee record to it.
+
     const [createdUser] = await db()
       .insert(users)
       .values({
@@ -93,7 +90,7 @@ export async function createTrainee(formData: FormData): Promise<ActionResult> {
       .returning({ id: trainees.id });
     createdId = created.id;
   } catch {
-    // Roll back the account if the trainee insert failed.
+
     if (createdUserId) {
       await db().delete(users).where(eq(users.id, createdUserId)).catch(() => {});
     }
@@ -118,9 +115,6 @@ export async function createTrainee(formData: FormData): Promise<ActionResult> {
     });
   }
 
-  // Email the sign-in details to the trainee when the admin opted in.
-  // Best-effort: a missing Brevo key or failed send must never block the
-  // trainee from being created.
   if (sendWelcomeEmail && input.email) {
     await sendStudentCredentialsEmail(
       input.email,
@@ -141,12 +135,10 @@ export async function updateTrainee(
   masterPassword: string,
   formData: FormData
 ): Promise<ActionResult> {
-  // Only the master admin can change a trainee's registration details, and
-  // every change must be confirmed with the master admin's password.
+
   const admin = await requireMasterAdmin();
   if (!isUuid(id)) return { ok: false, error: "Trainee not found." };
 
-  // Throttle password attempts on this sensitive action.
   const [byUser, byIp] = await Promise.all([
     rateLimit(`admin-edit:user:${admin.id}`, 10, 15 * 60 * 1000),
     rateLimit(`admin-edit:ip:${await clientIp()}`, 30, 15 * 60 * 1000),
@@ -205,9 +197,6 @@ export async function updateTrainee(
     }
   }
 
-  // Optional: create a sign-in account for trainees that have none yet (e.g.
-  // they were added before accounts were required). The password field is only
-  // shown in the UI when the trainee has no linked account.
   const password = String(formData.get("password") ?? "");
   const confirmPassword = String(formData.get("confirmPassword") ?? "");
   if (!existing.userId && password) {
@@ -245,8 +234,7 @@ export async function updateTrainee(
     } catch {
       return { ok: false, error: "Could not create the sign-in account. Try again." };
     }
-    // Email the sign-in details now that the account exists. Best-effort: a
-    // missing Brevo key or failed send must never block the update.
+
     if (input.email) {
       await sendStudentCredentialsEmail(
         input.email,
@@ -279,7 +267,6 @@ export async function updateTrainee(
     return { ok: false, error: "Could not update the trainee. Try again." };
   }
 
-  // Log each changed field so the history shows exactly what changed and when.
   const changes: { field: string; before: string | null; after: string | null }[] = [
     {
       field: "registrationNumber",
@@ -386,10 +373,6 @@ async function nextRegistrationNumber(): Promise<string> {
   return `OYA-${String(max + 1).padStart(4, "0")}`;
 }
 
-/**
- * Staff reset of a student's password (fallback for students who never add an
- * email to their profile and so cannot use the self-service reset).
- */
 export async function resetStudentPassword(
   traineeId: string,
   password: string
@@ -432,9 +415,6 @@ export async function resetStudentPassword(
   return { ok: true };
 }
 
-/**
- * Master admin: suspend a trainee's account immediately (status → dormant).
- */
 export async function suspendTrainee(id: string): Promise<ActionResult> {
   const admin = await requireMasterAdmin();
   if (!isUuid(id)) return { ok: false, error: "Trainee not found." };
@@ -476,9 +456,6 @@ export async function suspendTrainee(id: string): Promise<ActionResult> {
   return { ok: true, message: `${trainee.fullName}'s account is now dormant.` };
 }
 
-/**
- * Master admin: restore a dormant account back to active.
- */
 export async function restoreTrainee(id: string): Promise<ActionResult> {
   const admin = await requireMasterAdmin();
   if (!isUuid(id)) return { ok: false, error: "Trainee not found." };
@@ -520,10 +497,6 @@ export async function restoreTrainee(id: string): Promise<ActionResult> {
   return { ok: true, message: `${trainee.fullName}'s account is active again.` };
 }
 
-/**
- * Admin (trainer): request suspension of a trainee. Goes into a Pending state
- * and notifies all master admins. Only takes effect once a master confirms.
- */
 export async function requestSuspendTrainee(id: string, reason: string): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(id)) return { ok: false, error: "Trainee not found." };
@@ -566,7 +539,6 @@ export async function requestSuspendTrainee(id: string, reason: string): Promise
     summary: `${staff.name ?? "A trainer"} requested suspension of ${trainee.fullName} (${trimmedReason})`,
   });
 
-  // Notify all master admins by email.
   const masterEmails = await db()
     .select({ email: users.email })
     .from(users)
@@ -586,7 +558,6 @@ export async function requestSuspendTrainee(id: string, reason: string): Promise
   return { ok: true, message: "Suspension request submitted for master admin approval." };
 }
 
-/** Master admin: confirm a pending suspension request (account becomes dormant). */
 export async function confirmSuspendRequest(requestId: string): Promise<ActionResult> {
   const admin = await requireMasterAdmin();
   if (!isUuid(requestId)) return { ok: false, error: "Request not found." };
@@ -633,7 +604,6 @@ export async function confirmSuspendRequest(requestId: string): Promise<ActionRe
   return { ok: true, message: `${trainee.fullName}'s account is now dormant.` };
 }
 
-/** Master admin: reject a pending suspension request. */
 export async function rejectSuspendRequest(requestId: string): Promise<ActionResult> {
   const admin = await requireMasterAdmin();
   if (!isUuid(requestId)) return { ok: false, error: "Request not found." };
@@ -669,11 +639,6 @@ export async function rejectSuspendRequest(requestId: string): Promise<ActionRes
   return { ok: true, message: "Request rejected. The trainee's account stays active." };
 }
 
-/**
- * Master admin: mark a trainee's account for permanent deletion. Identifying
- * details stay, but the record is flagged "deleted" and the underlying data is
- * purged after the 1-week grace period (see purgeDeletedTrainees).
- */
 export async function markTraineeDeleted(id: string): Promise<ActionResult> {
   const admin = await requireMasterAdmin();
   if (!isUuid(id)) return { ok: false, error: "Trainee not found." };
@@ -695,7 +660,6 @@ export async function markTraineeDeleted(id: string): Promise<ActionResult> {
     return { ok: false, error: "Could not delete the account. Try again." };
   }
 
-  // Logged now — the record's data will no longer exist after the grace period.
   await recordAudit({
     actorId: admin.id,
     actorName: admin.name ?? null,
@@ -719,11 +683,6 @@ export async function markTraineeDeleted(id: string): Promise<ActionResult> {
   return { ok: true, message: `${trainee.fullName} marked for deletion. Data is purged after 1 week.` };
 }
 
-/**
- * Lazily purges trainee records (and their login accounts) that were marked
- * for deletion more than 1 week ago. Called from staff pages before reading
- * trainee data so the purge needs no cron service.
- */
 export async function purgeDeletedTrainees(): Promise<number> {
   const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const doomed = await db()
@@ -735,7 +694,7 @@ export async function purgeDeletedTrainees(): Promise<number> {
   const ids = doomed.map((row) => row.id);
   const userIds = doomed.map((row) => row.userId).filter((value): value is string => !!value);
   try {
-    // Attendance, scores and submissions cascade on trainee delete.
+
     await db().delete(trainees).where(inArray(trainees.id, ids));
     if (userIds.length > 0) {
       await db().delete(users).where(inArray(users.id, userIds)).catch(() => {});

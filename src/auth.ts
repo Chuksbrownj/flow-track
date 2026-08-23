@@ -22,7 +22,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           typeof credentials?.password === "string" ? credentials.password : "";
         if (!identifier || !password) return null;
 
-        // Staff sign in with their email; students sign in with their registration code.
         let user:
           | (typeof users.$inferSelect & { topic: string | null })
           | undefined;
@@ -60,7 +59,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
         if (!user) return null;
 
-        // Suspended (dormant) and marked-for-deletion students cannot sign in.
         if (user.role === "student" && (traineeStatus === "dormant" || traineeStatus === "deleted")) {
           return null;
         }

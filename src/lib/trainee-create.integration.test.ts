@@ -1,11 +1,4 @@
-/**
- * Ad-hoc end-to-end check for the admin-created-trainee login flow:
- * createTrainee (real action) -> real DB -> simulate the authorize lookup
- * from src/auth.ts. Only the auth guard (requireStaff) is mocked.
- *
- * Not part of the default suite (integration config). Run with:
- *   npx vitest run --config vitest.integration.config.ts src/lib/trainee-create.integration.test.ts
- */
+
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { config } from "dotenv";
 config({ path: ".env.local" });
@@ -21,8 +14,6 @@ const password = "TestPass123!";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-// Fully mock the auth guard (next-auth fails to load under vitest). The
-// mocked actor is a real master admin so FK constraints on audit/log rows hold.
 vi.mock("@/lib/auth-guard", () => ({
   requireStaff: vi.fn(async () => {
     const [admin] = await db()
@@ -47,8 +38,6 @@ vi.mock("@/lib/rate-limit", () => ({
   rateLimit: vi.fn(async () => ({ ok: true })),
 }));
 
-// Assert createTrainee triggers the credentials email (the real send path is
-// verified separately against the Brevo API).
 const sendStudentCredentialsEmail = vi.fn(async () => true);
 vi.mock("@/lib/email", () => ({ sendStudentCredentialsEmail }));
 
@@ -101,7 +90,6 @@ describe("admin-created trainee login flow (real DB)", () => {
     expect(user.role).toBe("student");
     expect(user.passwordHash).toBeTruthy();
 
-    // Simulate the exact lookup in src/auth.ts (registration-number path).
     const [found] = await db()
       .select({ userId: trainees.userId })
       .from(trainees)
@@ -111,11 +99,9 @@ describe("admin-created trainee login flow (real DB)", () => {
     expect(await bcrypt.compare(password, foundUser.passwordHash)).toBe(true);
     expect(await bcrypt.compare("WrongPass123!", foundUser.passwordHash)).toBe(false);
 
-    // Email path also resolves to the same account.
     const [byEmail] = await db().select().from(users).where(eq(users.email, email)).limit(1);
     expect(byEmail?.id).toBe(user.id);
 
-    // The credentials email is triggered with the sign-in details.
     expect(sendStudentCredentialsEmail).toHaveBeenCalledWith(
       email,
       "Integration Test Trainee",
@@ -134,7 +120,6 @@ describe("admin-created trainee login flow (real DB)", () => {
     fd.set("email", email);
     fd.set("password", password);
     fd.set("confirmPassword", password);
-    // sendWelcomeEmail intentionally omitted.
 
     const result = await createTrainee(fd);
     expect(result.ok).toBe(true);
@@ -159,7 +144,7 @@ describe("admin-created trainee login flow (real DB)", () => {
   });
 
   it("edit flow creates an account for an accountless trainee", async () => {
-    // Throwaway master admin with a known password (real hash, real compare).
+
     const adminPass = "AdminPass123!";
     const [admin] = await db()
       .insert(users)
@@ -171,7 +156,6 @@ describe("admin-created trainee login flow (real DB)", () => {
       })
       .returning({ id: users.id, name: users.name, role: users.role });
 
-    // Point the mocked guard at this admin (shape matches the auth() session).
     const { requireMasterAdmin } = await import("@/lib/auth-guard");
     vi.mocked(requireMasterAdmin).mockResolvedValue({
       id: admin.id,
@@ -180,7 +164,6 @@ describe("admin-created trainee login flow (real DB)", () => {
       topic: null,
     } as never);
 
-    // Seed a trainee with no linked account (legacy record).
     const [seeded] = await db()
       .insert(trainees)
       .values({
@@ -217,7 +200,6 @@ describe("admin-created trainee login flow (real DB)", () => {
     expect(account.role).toBe("student");
     expect(await bcrypt.compare(password, account.passwordHash)).toBe(true);
 
-    // The credentials email is triggered with the sign-in details.
     expect(sendStudentCredentialsEmail).toHaveBeenCalledWith(
       email,
       "Legacy Trainee",
@@ -226,7 +208,6 @@ describe("admin-created trainee login flow (real DB)", () => {
       password
     );
 
-    // Remove the throwaway admin.
     await db().delete(users).where(eq(users.id, admin.id)).catch(() => {});
   });
 });

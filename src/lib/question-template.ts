@@ -1,10 +1,4 @@
-/**
- * Builds the CSV template text shown/downloaded to trainers. Kept in its own
- * module so client components can import it without pulling in the
- * server-side question parsers (mammoth / xlsx / word-extractor / unpdf).
- *
- * Points follow the app defaults: 1 for option questions, 5 for written.
- */
+
 export function questionTemplateCsv(): string {
   const header = ["type", "question", "optionA", "optionB", "optionC", "optionD", "correct", "points"];
   const examples = [

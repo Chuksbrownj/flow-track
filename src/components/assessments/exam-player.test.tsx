@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExamPlayer } from "./exam-player";
@@ -67,10 +67,6 @@ function pressEscape() {
   fireEvent.keyDown(document, { key: "Escape" });
 }
 
-/**
- * jsdom has no real fullscreen API, so flip our own flag and fire the event
- * the same way a browser would after the user presses Escape or clicks back.
- */
 function setFullscreen(on: boolean) {
   const doc = document as Document & { webkitFullscreenElement?: Element | null };
   Object.defineProperty(doc, "webkitFullscreenElement", {
@@ -123,7 +119,6 @@ describe("ExamPlayer Escape behaviour", () => {
     setFullscreen(true);
     setFullscreen(false); // Escape forced fullscreen off
 
-    // The fullscreenchange handler immediately tries to pull the trainee back in.
     expect(requestFullscreen).toHaveBeenCalled();
   });
 
@@ -215,7 +210,6 @@ describe("ExamPlayer inactivity", () => {
     vi.useFakeTimers();
     render(<ExamPlayer session={makeSession()} onDone={vi.fn()} />);
 
-    // Well past the 10-second full-screen window, with no Escape / full-screen exit.
     await act(async () => {
       vi.advanceTimersByTime(60_000);
     });
@@ -229,12 +223,11 @@ describe("ExamPlayer finished attempts", () => {
     vi.useFakeTimers();
     const session = makeSession({
       status: "submitted",
-      // The countdown is long past — the old bug re-submitted instantly here.
+
       endsAt: new Date(Date.now() - 30 * 60_000).toISOString(),
     });
     render(<ExamPlayer session={session} onDone={vi.fn()} />);
 
-    // The finished screen is shown, not the in-progress exam.
     expect(screen.getByText(/Submitted Successfully/)).toBeTruthy();
     expect(screen.queryByText(/Time is up/)).toBeNull();
 

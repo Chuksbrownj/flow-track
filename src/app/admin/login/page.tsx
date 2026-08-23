@@ -22,7 +22,7 @@ export default async function AdminLoginPage({
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-background via-background to-secondary-container/10 p-4 antialiased overflow-hidden">
-      {/* Decorative background */}
+      {}
       <div className="pointer-events-none absolute inset-0 opacity-[0.03]" style={{
         backgroundImage: `radial-gradient(var(--color-primary, #00685f) 1px, transparent 1px)`,
         backgroundSize: "24px 24px",

@@ -9,7 +9,7 @@ try {
   try {
     process.loadEnvFile(".env");
   } catch {
-    // env vars may already be set in the environment
+
   }
 }
 

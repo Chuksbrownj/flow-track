@@ -1,20 +1,4 @@
-/**
- * End-to-end regression: re-opening a finished attempt must never re-submit
- * or toast "Time is up".
- *
- * The old bug: the exam player mounted for a stored (submitted) attempt and
- * its countdown immediately saw endsAt in the past, so it called submitExam
- * again and showed the "Time is up — your exam was submitted automatically."
- * toast on the result screen.
- *
- * This spec drives the real flow — take the exam, submit, go back to the
- * exams list, re-open the attempt — and asserts the result screen is shown
- * cleanly with no re-submit and no "Time is up" toast. It also verifies
- * Previous question navigation inside the exam.
- *
- * Run against the live deployment:
- *   npx playwright test --config=playwright.live.config.ts e2e/reopen-finished.spec.ts
- */
+
 import { test, expect, type Page } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { config } from "dotenv";
@@ -46,7 +30,6 @@ let examId: string | null = null;
 test.beforeAll(async () => {
   const database = db();
 
-  // Remove leftovers from a previous interrupted run.
   const [oldExam] = await database.select().from(exams).where(eq(exams.title, EXAM_TITLE)).limit(1);
   if (oldExam) {
     await database.delete(examSubmissions).where(eq(examSubmissions.examId, oldExam.id));
@@ -89,7 +72,6 @@ test.beforeAll(async () => {
     .returning({ id: trainees.id });
   traineeId = createdTrainee.id;
 
-  // An open exam with two objective questions.
   const [course] = await database.select().from(courses).where(eq(courses.active, true)).limit(1);
   const [createdExam] = await database
     .insert(exams)
@@ -127,8 +109,7 @@ test.beforeAll(async () => {
 });
 
 test.beforeEach(async () => {
-  // Every test starts with a fresh attempt (leftovers from a prior interrupted
-  // run or an earlier test in this file are removed).
+
   if (examId && traineeId) {
     await db()
       .delete(examSubmissions)
@@ -180,7 +161,6 @@ test("full flow: previous-question navigation, submit, and clean re-open of the 
   await card.getByRole("button", { name: "Start exam" }).click();
   await expect(page.getByText(Q1)).toBeVisible({ timeout: 30_000 });
 
-  // Answer Q1, move on, then come back — answer must be retained.
   await page.getByRole("button", { name: /Alpha/ }).first().click();
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByText(Q2)).toBeVisible();
@@ -188,7 +168,7 @@ test("full flow: previous-question navigation, submit, and clean re-open of the 
   await expect(page.getByText(Q1)).toBeVisible();
   const alphaClass = await page.getByRole("button", { name: /Alpha/ }).first().getAttribute("class");
   expect(alphaClass).toContain("ring-primary");
-  // Back to Q2 for the finish.
+
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByText(Q2)).toBeVisible();
 
@@ -196,7 +176,6 @@ test("full flow: previous-question navigation, submit, and clean re-open of the 
   await page.getByRole("button", { name: "Submit exam" }).click();
   await expect(page.getByText(/Submitted Successfully/)).toBeVisible({ timeout: 45_000 });
 
-  // Back to the exams list, then re-open the finished attempt.
   await page.getByRole("button", { name: "Back to exams" }).click();
   await page.waitForURL(/\/assessments/);
   const viewResult = page
@@ -207,12 +186,10 @@ test("full flow: previous-question navigation, submit, and clean re-open of the 
   await viewResult.waitFor({ timeout: 30_000 });
   await viewResult.click();
 
-  // The result screen shows — and must NOT re-submit or toast "Time is up".
   await expect(page.getByText(/Submitted Successfully|Your final grade/)).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(4_000); // window for any stray countdown/auto-submit
   await expect(page.getByText(/Time is up/)).not.toBeVisible();
 
-  // Ground truth: still exactly one submission, and it's submitted (not re-submitted).
   const rows = examId
     ? await db()
         .select({ status: examSubmissions.status })
@@ -234,7 +211,6 @@ test("re-opening a finished attempt after time has run out never re-submits", as
   await card.getByRole("button", { name: "Start exam" }).click();
   await expect(page.getByText(Q1)).toBeVisible({ timeout: 30_000 });
 
-  // Take and submit the exam normally.
   await page.getByRole("button", { name: /Alpha/ }).first().click();
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByText(Q2)).toBeVisible();
@@ -244,11 +220,6 @@ test("re-opening a finished attempt after time has run out never re-submits", as
   await page.getByRole("button", { name: "Back to exams" }).click();
   await page.waitForURL(/\/assessments/);
 
-  // Simulate the trainee returning long after the exam clock expired: push the
-  // attempt's start far enough back that endsAt (start + duration) is in the
-  // past. The OLD bug: re-opening this attempt mounted the player, the
-  // countdown saw endsAt in the past and immediately re-submitted + toasted
-  // "Time is up".
   const [submission] = await db()
     .select({ id: examSubmissions.id })
     .from(examSubmissions)
@@ -259,7 +230,6 @@ test("re-opening a finished attempt after time has run out never re-submits", as
     .set({ startedAt: new Date(Date.now() - 40 * 60_000) }) // 30-min exam, 40 min ago
     .where(eq(examSubmissions.id, submission.id));
 
-  // Fresh page load so the re-open goes through the server session load.
   await page.reload();
   await page.waitForURL(/\/assessments/);
   const viewResult = page
@@ -270,12 +240,10 @@ test("re-opening a finished attempt after time has run out never re-submits", as
   await viewResult.waitFor({ timeout: 30_000 });
   await viewResult.click();
 
-  // The result screen is shown — NOT a re-submit, NOT a "Time is up" toast.
   await expect(page.getByText(/Submitted Successfully|Your final grade/)).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(6_000); // several countdown ticks past the expired endsAt
   await expect(page.getByText(/Time is up/)).not.toBeVisible();
 
-  // Ground truth: still one submitted row — the re-open never re-submitted.
   const rows = await db()
     .select({ status: examSubmissions.status })
     .from(examSubmissions)

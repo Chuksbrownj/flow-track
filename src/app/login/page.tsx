@@ -20,7 +20,7 @@ export default async function LoginPage({
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-background via-background to-secondary-container/10 p-4 antialiased">
-      {/* Decorative background pattern */}
+      {}
       <div className="pointer-events-none absolute inset-0 opacity-[0.03]" style={{
         backgroundImage: `radial-gradient(var(--color-primary, #00685f) 1px, transparent 1px)`,
         backgroundSize: "24px 24px",
@@ -33,7 +33,7 @@ export default async function LoginPage({
       </div>
 
       <div className="relative z-10 w-full max-w-md rounded-xl border border-outline-variant/30 bg-surface/95 p-8 shadow-[0_8px_30px_rgba(0,0,0,0.04)] backdrop-blur-md sm:p-10">
-        {/* Ambient glow */}
+        {}
         <div className="pointer-events-none absolute top-0 left-1/2 h-24 w-3/4 -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
 
         <div className="relative z-10 mb-8 flex flex-col items-center">

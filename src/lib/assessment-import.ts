@@ -22,14 +22,11 @@ export type ImportResult = {
 export const MAX_QUESTIONS = 200;
 const OPTION_LETTERS = ["a", "b", "c", "d", "e", "f"];
 
-// A question-number prefix like "1.", "1)", "Q1." or "Question 2:".
 const QUESTION_NUMBER = /^\s*(?:question\s+)?q?\s*(\d{1,3})\s*[.):\-–—]\s+/i;
 
-/** Strips repeated leading question-number prefixes ("12. 12. …") so the app can number questions itself. */
 function stripQuestionNumber(text: string): string {
   let result = text;
-  // Papers sometimes print the number twice (a Word auto-number plus a typed
-  // number). Strip up to a few prefixes so only the question text remains.
+
   for (let i = 0; i < 4; i += 1) {
     const match = QUESTION_NUMBER.exec(result);
     if (!match) break;
@@ -38,8 +35,6 @@ function stripQuestionNumber(text: string): string {
   return result;
 }
 
-// Default marks when a file doesn't state points: option questions carry 1
-// mark each, written (theory) questions carry 5 marks each.
 export const DEFAULT_OPTION_POINTS = 1;
 export const DEFAULT_WRITTEN_POINTS = 5;
 
@@ -50,20 +45,6 @@ function rowLabel(index: number) {
   return `Row ${index + 2}`; // +2 because row 1 is the header
 }
 
-/**
- * Parses a CSV/Excel upload into validated exam questions.
- *
- * Expected columns (header row):
- *   type, question, optionA, optionB, optionC, optionD, correct, points
- * - type: objective | multiple | written
- * - objective questions: options A–D and `correct` (A/B/C/D or 1-4) required
- * - multiple questions: options A–D and `correct` with several letters
- *   (e.g. "A,C") — auto-graded when the trainee picks exactly those
- * - written questions: only question + points
- *
- * When `points` is left blank the default is applied: 1 for option questions,
- * 5 for written (theory) questions.
- */
 export async function parseQuestionFile(file: File): Promise<ImportResult> {
   const name = file.name.toLowerCase();
   const isCsv = name.endsWith(".csv");
@@ -71,9 +52,9 @@ export async function parseQuestionFile(file: File): Promise<ImportResult> {
   const isDocx = name.endsWith(".docx");
   const isDoc = name.endsWith(".doc");
   const isPdf = name.endsWith(".pdf");
-  // Markdown and plain text share the same parser as Word documents.
+
   const isText = name.endsWith(".md") || name.endsWith(".txt") || name.endsWith(".markdown");
-  // Web pages exported from Google Docs / Word (.html, .htm).
+
   const isHtml = name.endsWith(".html") || name.endsWith(".htm");
   if (!isCsv && !isExcel && !isDocx && !isDoc && !isPdf && !isText && !isHtml) {
     return { ok: false, errors: [ACCEPTED_MESSAGE] };
@@ -130,13 +111,10 @@ export async function parseQuestionFile(file: File): Promise<ImportResult> {
         .replace(/^["']|["']$/g, "");
 
     const type = str(row.type).toLowerCase();
-    // The app numbers questions itself in the preview, so drop any leading
-    // "1. ", "Q2) " etc. pasted into the question column (like the free-text
-    // papers) to avoid showing "1. 1. …".
+
     const prompt = stripQuestionNumber(str(row.question));
     const pointsRaw = str(row.points);
 
-    // Blank points → default by type: 1 for option questions, 5 for written.
     const points =
       pointsRaw === ""
         ? type === "written"
@@ -181,7 +159,7 @@ export async function parseQuestionFile(file: File): Promise<ImportResult> {
     let correctOptions: number[] | null = null;
 
     if (isMultiple) {
-      // Multiple correct answers: letters and/or numbers, e.g. "A,C" or "1,3".
+
       const parts = correctRaw
         .split(/[,;]+/)
         .map((part) => part.trim())
@@ -229,12 +207,10 @@ export async function parseQuestionFile(file: File): Promise<ImportResult> {
   return { ok: true, questions, imported: questions.length };
 }
 
-/** Reads a Microsoft Word (.docx) question paper and parses it as text. */
 async function parseDocxQuestions(file: File): Promise<ImportResult> {
   let text: string;
   try {
-    // The Node build of mammoth accepts a Buffer (the browser build takes an
-    // ArrayBuffer — passing one here throws "Could not find file in options").
+
     const result = await mammoth.extractRawText({ buffer: Buffer.from(await file.arrayBuffer()) });
     text = result.value;
   } catch {
@@ -243,7 +219,6 @@ async function parseDocxQuestions(file: File): Promise<ImportResult> {
   return parseQuestionText(text);
 }
 
-/** Reads a legacy Word (.doc) question paper and parses it as text. */
 async function parseDocQuestions(file: File): Promise<ImportResult> {
   let text: string;
   try {
@@ -256,7 +231,6 @@ async function parseDocQuestions(file: File): Promise<ImportResult> {
   return parseQuestionText(text);
 }
 
-/** Reads a PDF question paper and parses the extracted text. */
 async function parsePdfQuestions(file: File): Promise<ImportResult> {
   let text: string;
   try {
@@ -270,32 +244,20 @@ async function parsePdfQuestions(file: File): Promise<ImportResult> {
   return parseQuestionText(text);
 }
 
-/** Reads a Markdown (.md) or plain-text (.txt) question paper. */
 async function parseTextFile(file: File): Promise<ImportResult> {
   return parseQuestionText(await file.text());
 }
 
-/** Reads a Google Docs / Word web-page export (.html/.htm) as text. */
 async function parseHtmlFile(file: File): Promise<ImportResult> {
   return parseQuestionText(htmlToText(await file.text()));
 }
 
-/**
- * Converts an HTML document to plain text: strips scripts/styles, turns
- * block-level elements (paragraphs, headings, lists, table cells) into line
- * breaks and decodes common entities. Good enough for question papers
- * exported from Google Docs or Word — the page structure only matters as
- * line boundaries for the content parser.
- */
 function htmlToText(html: string): string {
-  // Script/style blocks contain CSS and JS, never question text — drop them
-  // whole (Google Docs exports carry a large <style> block).
+
   let text = html
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ");
 
-  // Block-level elements become line breaks so paragraphs, headings and list
-  // items arrive as separate lines.
   text = text
     .replace(
       /<\/(?:p|div|li|h[1-6]|tr|td|th|ul|ol|table|section|article|blockquote|pre|br)\s*>/gi,
@@ -305,8 +267,7 @@ function htmlToText(html: string): string {
       /<(?:p|div|h[1-6]|ul|ol|table|section|article|blockquote|pre|br)\b[^>]*>/gi,
       "\n"
     )
-    // …except list items, whose opening tag is dropped so the item text stays
-    // on the line its closing </li> just broke.
+
     .replace(/<li\b[^>]*>/gi, "")
     .replace(/<[^>]+>/g, ""); // strip the remaining tags
 
@@ -321,56 +282,20 @@ function htmlToText(html: string): string {
     .replace(/&#x27;/gi, "'");
 }
 
-/**
- * Parses a free-form question paper (extracted from Word/PDF, or plain text /
- * Markdown) into validated questions.
- *
- * Questions are detected by content, so both common layouts work — each line
- * as its own paragraph or literal newlines inside a single paragraph:
- *
- *   What colour model is used for print?
- *   A) RGB
- *   B) CMYK
- *   C) HSV
- *   D) HSL
- *   Answer: B
- *   Points: 2
- *
- * A block with no option lines is treated as a written question. The correct
- * answer and points lines are optional. Multiple correct answers ("Answer:
- * A,C" or "Answer: A and C") produce a multiple-answer question. Points
- * default to 1 for option questions and 5 for written ones.
- *
- * Answer keys printed at the end of the paper ("ANSWER KEY", "Answers:
- * 1-B, 2-A…") are applied to the option questions that don't carry an inline
- * "Answer:" line, matched by question number when the paper is numbered and
- * otherwise in document order.
- *
- * Document structure is skipped instead of being imported as questions:
- * Markdown headings, page numbers, paper titles ("MODULE 1 EXAM"), section
- * headers ("SECTION A — Multiple Choice") and instruction lines ("Answer all
- * questions", "Duration: 1 hour").
- *
- * Markdown is otherwise tolerated: list bullets ("- A. RGB"), bold (**,**)
- * and backticks are stripped before parsing.
- */
 export function parseQuestionText(text: string): ImportResult {
   const OPTION_LINE = /^([A-Fa-f])[).:]\s*(.+)$/;
   const ANSWER_LINE =
     /^(?:answer|ans|correct\s*answer|correct)\s*[::]?\s*([A-Fa-f](?:\s*(?:,|;|\/|and\s+|\s)\s*[A-Fa-f])*)$/i;
   const POINTS_LINE = /^points\s*[::]?\s*(\d+)$/i;
-  // Page numbers / "Page 1 of 2" hints left in extracted text — never questions.
+
   const JUNK_LINE = /^(?:page\s*)?\d+(?:\s*(?:of|\/)\s*\d+)?$/i;
-  // Blank answer spaces ("Answer: ______", "Ans: …") and their bare
-  // continuation lines ("______") are answer areas — never questions or answer
-  // keys. Drop them so they can't truncate the paper or become spurious
-  // written questions.
+
   const ANSWER_SPACE_LINE = /^(?:answer|ans|correct\s*answer|correct)\s*[:\-–—]\s*[_\-–—.\s]*$/i;
   const BLANK_FILL_LINE = /^[_\-–—.\s]+$/;
   const lines = text
     .replace(/\r\n?/g, "\n")
     .split("\n")
-    // Markdown headings (# / ## …) are document structure, never questions.
+
     .filter((raw) => !/^#{1,6}\s+/.test(raw.trim()))
     .map(cleanLine)
     .filter(
@@ -381,13 +306,8 @@ export function parseQuestionText(text: string): ImportResult {
         !BLANK_FILL_LINE.test(line)
     );
 
-  // Answers are often printed as a key at the end of the paper
-  // ("ANSWER KEY", "Answers: 1-B, 2-A"). Everything from that header onwards
-  // is answer rows, not questions.
   const keyStart = lines.findIndex(isAnswerKeyHeader);
 
-  // Group by content: an option/answer/points line continues the current
-  // question and any other line starts a new one.
   const blocks: { lines: string[]; start: number }[] = [];
   let current: string[] = [];
   let currentStart = 0;
@@ -422,7 +342,7 @@ export function parseQuestionText(text: string): ImportResult {
   const errors: string[] = [];
 
   blocks.forEach((block, blockIndex) => {
-    // Everything from the answer-key header onwards is answer rows.
+
     if (keyStart >= 0 && block.start >= keyStart) return;
 
     const optionLines: { letter: string; text: string }[] = [];
@@ -449,11 +369,6 @@ export function parseQuestionText(text: string): ImportResult {
       promptCandidates.push({ line, lineIndex });
     });
 
-    // Titles, section headers and instruction lines are document structure,
-    // not questions — don't let them become spurious written questions.
-    // Instructions are often numbered in the paper ("1. Answer ALL
-    // questions."), so the question-number prefix is stripped before the
-    // header/label/title checks; the stored prompt is stripped later anyway.
     const withoutNumber = (line: string) => {
       const match = QUESTION_NUMBER.exec(line);
       return match ? line.slice(match[0].length).trim() : line;
@@ -469,8 +384,7 @@ export function parseQuestionText(text: string): ImportResult {
     if (promptLines.length > 0) {
       prompt = promptLines[0].line;
     } else if (optionLines.length > 0) {
-      // A malformed block like ["SECTION A", "A) One", "B) Two"] — keep the
-      // original line so the import still reports something sensible.
+
       prompt = promptCandidates[0]?.line ?? null;
     } else {
       return; // the whole block was a title / header — skip it
@@ -486,9 +400,7 @@ export function parseQuestionText(text: string): ImportResult {
     }
 
     const numberMatch = QUESTION_NUMBER.exec(prompt);
-    // The paper's own numbering ("1. ", "Q3) ", "Question 2: ") is dropped from
-    // the stored text — the app numbers questions itself in the preview and
-    // the exam player, so keeping it would show "1. 1. …".
+
     const storedPrompt = stripQuestionNumber(prompt);
     parsed.push({
       label,
@@ -501,9 +413,6 @@ export function parseQuestionText(text: string): ImportResult {
     });
   });
 
-  // Apply the trailing answer key to option questions without an inline
-  // answer — by question number when the paper is numbered, otherwise in
-  // document order.
   if (keyStart >= 0) {
     const entries = parseAnswerKey(lines.slice(keyStart));
     const answered = new Set<number>();
@@ -515,20 +424,16 @@ export function parseQuestionText(text: string): ImportResult {
         );
         if (numbered >= 0) {
           const question = parsed[numbered];
-          // The numbered question is already answered inline or by an earlier
-          // entry — the key row refers to it, so skip it entirely rather than
-          // falling back to a different question.
+
           if (question.inlineLetters === null && !answered.has(numbered)) {
             parsed[numbered].keyLetters = entry.letters;
             answered.add(numbered);
           }
           continue;
         }
-        // On a numbered paper an unmatched key row refers to a question that
-        // isn't here — never quietly assign it to a different one.
+
         if (paperIsNumbered) continue;
-        // Unnumbered paper: the entry numbers are just row markers, so fall
-        // through and assign positionally.
+
       }
       const target = parsed.findIndex(
         (question, index) =>
@@ -555,8 +460,6 @@ export function parseQuestionText(text: string): ImportResult {
       continue;
     }
 
-    // "Answer: B" → objective; "Answer: A,C" or "Answer: A and C" → multiple
-    // (from the document's own answer line or the trailing answer key).
     const letters = question.inlineLetters ?? question.keyLetters;
     const indices = letters
       ? letters.map(
@@ -594,12 +497,6 @@ export function parseQuestionText(text: string): ImportResult {
   return { ok: true, questions, imported: questions.length };
 }
 
-/**
- * True when a line starts the trailing answer-key section: "ANSWERS",
- * "ANSWER KEY", "Key:", "SECTION D: ANSWERS" or "Answers: 1-B, 2-A". Inline
- * "Answer: B" / "Answer: A,C" lines and instruction sentences like "Answer
- * the following questions." are deliberately not treated as key headers.
- */
 function isAnswerKeyHeader(line: string): boolean {
   const match =
     /^(?:(?:section|part)\s+[A-Z0-9]+\s*[:\-–—]?\s*)?(?:answer\s*(?:key|sheet)|marking\s*(?:guide|scheme)|suggested\s*answers?|solutions?|answers?|key)([::\-–—]?)\s*([A-Fa-f]?)(.*)$/i.exec(
@@ -609,19 +506,11 @@ function isAnswerKeyHeader(line: string): boolean {
   const separator = match[1];
   const letter = match[2] ?? "";
   const rest = match[3] ?? "";
-  // "Answer the following questions." / "Answer ALL questions." / "Answer
-  // any THREE questions." — instructions, not key headers: no separator and
-  // free text after the keyword. The letter group can grab the first letter
-  // of that free text ("Answer all questions." → "A"), so without a
-  // separator only a compact key ("ANSWERS 1-B, 2-C") is a key header — it
-  // starts with a numbered answer entry. Anything else is an instruction.
+
   if (separator === "" && (letter + rest).trim() !== "") {
     return /^\d{1,3}\s*[-.):.]?\s*[A-Fa-f]\b/.test((letter + rest).trim());
   }
-  // "Answer: B", "Answer: A,C" and "Answer: A and C" are inline answers for
-  // the previous question — the remainder after the colon is nothing but
-  // answer letters and separators. Real key headers carry numbers, question
-  // references or plain text ("Answers: 1-B, 2-A").
+
   const remainder = (letter + rest).trim();
   if (
     remainder !== "" &&
@@ -632,11 +521,6 @@ function isAnswerKeyHeader(line: string): boolean {
   return true;
 }
 
-/**
- * Parses answer rows like "1. B", "2-A", "3. A, C" or a one-line "Answers:
- * 1-B, 2-A" list. Falls back to bare letter lists ("A C B D") which map by
- * position when no numbered entries are present.
- */
 function parseAnswerKey(region: string[]): { number: number | null; letters: string[] }[] {
   const entries: { number: number | null; letters: string[] }[] = [];
   const ENTRY =
@@ -648,8 +532,7 @@ function parseAnswerKey(region: string[]): { number: number | null; letters: str
   }
 
   if (entries.length === 0) {
-    // A bare letter list — each row must be only letters and separators so
-    // stray text ("THE END") can't become answers.
+
     for (const raw of region) {
       if (!/^[A-Fa-f][A-Fa-f\s,;]*$/.test(raw.trim())) continue;
       const letters = raw
@@ -664,7 +547,6 @@ function parseAnswerKey(region: string[]): { number: number | null; letters: str
   return entries;
 }
 
-/** Splits an answer value ("A", "A,C", "A and C") into individual letters. */
 function parseAnswerLetters(raw: string): string[] {
   return raw
     .replace(/\s+and\s+/gi, ",")
@@ -673,27 +555,12 @@ function parseAnswerLetters(raw: string): string[] {
     .filter((letter) => /^[A-F]$/.test(letter));
 }
 
-/**
- * Question-style openings ("What…", "Explain…", "List…") — used to tell real
- * questions apart from titles and section headers.
- */
 const QUESTION_STARTER =
   /^(?:what|why|when|where|which|who|whose|how|is|are|was|were|do|does|did|can|could|should|would|will|state|write|define|explain|list|name|outline|describe|discuss|distinguish|compare|contrast|identify|enumerate|mention|give|draw|label|match|fill|complete|calculate|compute|evaluate|justify|show|prove|derive|convert|simplify|solve|find|differentiate)\b/i;
 
-/**
- * Returns true when a line is document structure rather than a question:
- * instruction phrases ("Answer all questions", "Duration: 1 hour",
- * "Total marks: 40") and section/paper headers ("MODULE 1 EXAM",
- * "SECTION A — Multiple Choice", "PART TWO").
- */
 function isHeaderLine(line: string): boolean {
   const text = line.trim();
 
-  // A standalone question-header line ("Question 1", "QUESTION TWO",
-  // "Question No. 3:") labels what follows — the actual question text is on
-  // the next line, so the label itself is never a question. When the prompt
-  // shares the line ("Question 1: What is...?") the number prefix is
-  // stripped by stripQuestionNumber instead and the question is kept.
   if (
     /^question\s+(?:(?:no\.?|number|#)\s*)?(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)\b(?:\s*of\s+\d+)?\s*[.:…\u2013\u2014\-]?\s*$/i.test(
       text
@@ -702,10 +569,8 @@ function isHeaderLine(line: string): boolean {
     return true;
   }
 
-  // Unambiguous instruction phrases — never questions.
   if (/^(?:answer|attempt|choose)\s+(?:all|any)\b/i.test(text)) return true;
-  // "Answer any THREE questions." / "Answer three (3) questions from this
-  // section." / "Attempt any two questions."
+
   if (
     /^(?:answer|attempt|choose)\s+(?:any\s+)?(?:all\s+the\s+)?(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s*(?:\(\d+\))?\s+questions?\b/i.test(
       text
@@ -715,15 +580,13 @@ function isHeaderLine(line: string): boolean {
   }
   if (/^(?:instructions?|duration|time\s+allowed|total\s+marks?|maximum\s+marks?)\b/i.test(text)) return true;
   if (/^(?:the end|end of (?:the )?(?:paper|examination|exam|test)|good luck)\b/i.test(text)) return true;
-  // "Use blue or black pen." / "Use an HB pencil." — materials instructions.
+
   if (/^use\s+(?:only\s+)?(?:a|an|blue|black|dark|red|green|ballpoint|biro|pencil|ink)\b/i.test(text)) return true;
-  // "All answers must be written in ink." / "All work must be shown."
+
   if (/^all\s+(?:answers?|work|questions?)\b/i.test(text)) return true;
-  // "Write your name on the answer booklet."
+
   if (/^write\s+your\s+(?:name|full\s+name|registration\s+number|index\s+number)\b/i.test(text)) return true;
 
-  // Full instruction sentences that are never questions ("For each question,
-  // choose the best answer.", "Read the questions carefully.", …).
   if (
     /^(?:for|in)\s+(?:each|every)\s+question\b/i.test(text) ||
     /^(?:choose|select|pick|circle|underline|shade|tick)\s+(?:the\s+)?(?:best|most\s+appropriate|correct|right|answer|option|alternative|box|bubble)\b/i.test(text) ||
@@ -739,17 +602,13 @@ function isHeaderLine(line: string): boolean {
     return true;
   }
 
-  // Section/paper headers start with a header word…
   if (!/^(?:section|part|module|unit|paper|exam|examination|quiz|assessment|exercise|practical|comprehension|mock|assignment|objective|theory|written|essay|test)\b/i.test(text)) return false;
 
-  // …but keep real questions that merely start with one of those words,
-  // e.g. "Test the hypothesis…" or "Essay writing is…".
   if (/^test\b/i.test(text) && /\s(?:the|this|whether|if|that|for)\b/i.test(text)) return false;
   if (/^essay\b/i.test(text) && /\s(?:writing|is|are|about|on)\b/i.test(text)) return false;
 
   const allCaps = text === text.toUpperCase();
-  // Title Case ("Section A", "Module 1 Quiz", "SECTION B — Theory") — every
-  // word starts with a capital (punctuation-only tokens like em-dashes are OK).
+
   const titleCase = text
     .split(/\s+/)
     .every((token) => /^[A-Z0-9]/.test(token) || /^[^A-Za-z0-9]+$/.test(token));
@@ -759,17 +618,11 @@ function isHeaderLine(line: string): boolean {
   return allCaps || titleCase || containsNumber || endsWithColon || mentionsQuestions;
 }
 
-/** Returns true for label-style lines ending in ":" (e.g. "NB:", "Instructions:"). */
 function isLabelLine(line: string): boolean {
   const text = line.trim();
   return /:\s*$/.test(text) && !QUESTION_STARTER.test(text);
 }
 
-/**
- * The very first line of a document is often the paper's title (e.g.
- * "Graphic Design Theory Examination"). Drop it when it reads like a caption:
- * short, no sentence punctuation, and not phrased as a question.
- */
 function isOpeningTitle(line: string, blockIndex: number, lineIndex: number): boolean {
   if (blockIndex !== 0 || lineIndex !== 0) return false;
   const text = line.trim();
@@ -778,16 +631,10 @@ function isOpeningTitle(line: string, blockIndex: number, lineIndex: number): bo
   return text.length <= 100;
 }
 
-/** The shape validated by {@link validateImportedQuestions}. */
 export type ValidatedQuestions =
   | { ok: true; questions: ImportedQuestion[] }
   | { ok: false; error: string };
 
-/**
- * Validates questions submitted for import — the same set the preview step
- * showed the admin. The server never trusts the client, so every row is
- * re-checked (type, prompt, points, options, answer key) before saving.
- */
 export function validateImportedQuestions(input: unknown): ValidatedQuestions {
   if (!Array.isArray(input) || input.length === 0) {
     return { ok: false, error: "No questions to import." };
@@ -840,8 +687,7 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
       questions.push({ type, prompt, options, correctOption, correctOptions: null, points });
     } else {
       const correctOptions = row.correctOptions;
-      // At least one correct answer is required (the CSV import keeps the
-      // stricter "two or more" rule, but the preview editor allows one).
+
       if (
         !Array.isArray(correctOptions) ||
         correctOptions.length < 1 ||
@@ -866,11 +712,6 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
   return { ok: true, questions };
 }
 
-/**
- * Normalises one raw line for content parsing: trims, strips common Markdown
- * formatting (headings, blockquotes, list bullets, bold, code) and collapses
- * whitespace.
- */
 function cleanLine(raw: string): string {
   let line = raw.replace(/\u00a0/g, " ").trim();
   line = line.replace(/^>\s?/, ""); // blockquote

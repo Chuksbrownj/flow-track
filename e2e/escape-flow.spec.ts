@@ -1,24 +1,4 @@
-/**
- * End-to-end coverage of the exam Escape-key anti-cheat against a real
- * Chromium session and the real database.
- *
- * The spec creates its own student, admin and open exam (cleaned up
- * afterwards), then drives the browser through every rule:
- *
- *   1. Three Escape presses auto-submit the exam.
- *   2. Leaving the exam screen for more than 10 seconds auto-submits it.
- *   3. Returning within 10 seconds cancels the clock — no submit.
- *   4. An admin can reopen an auto-submitted exam for the trainee.
- *
- * Headless Chromium quirk: it has no browser chrome, so the Escape key does
- * not natively exit fullscreen there (on a real desktop it does). The
- * fullscreen exit is therefore driven with the browser's own
- * `document.exitFullscreen()` — the same `fullscreenchange` the browser fires
- * after a real Escape. The Escape-key counting rule itself is exercised with
- * real keyboard input.
- *
- * Run with: npx playwright test
- */
+
 import { test, expect, type Page } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { config } from "dotenv";
@@ -52,7 +32,6 @@ let examId: string | null = null;
 test.beforeAll(async () => {
   const database = db();
 
-  // Remove leftovers from a previous interrupted run.
   const [oldExam] = await database
     .select()
     .from(exams)
@@ -76,7 +55,6 @@ test.beforeAll(async () => {
     if (oldUserId) await database.delete(users).where(eq(users.id, oldUserId));
   }
 
-  // Admin from env (reuse an existing one so the seeded password works).
   adminEmail = (process.env.ADMIN_EMAIL ?? "admin@thrilled.com").toLowerCase().trim();
   adminPassword = process.env.ADMIN_PASSWORD ?? "admin1234";
   const [admin] = await database.select().from(users).where(eq(users.email, adminEmail)).limit(1);
@@ -95,7 +73,6 @@ test.beforeAll(async () => {
     adminId = created.id;
   }
 
-  // Student (registration code + password, like a real signup).
   const [createdUser] = await database
     .insert(users)
     .values({
@@ -119,7 +96,6 @@ test.beforeAll(async () => {
     .returning({ id: trainees.id });
   traineeId = createdTrainee.id;
 
-  // An open exam with a single objective question.
   const [course] = await database.select().from(courses).where(eq(courses.active, true)).limit(1);
   const [createdExam] = await database
     .insert(exams)
@@ -147,7 +123,7 @@ test.beforeAll(async () => {
 });
 
 test.beforeEach(async () => {
-  // Every scenario starts with a fresh attempt.
+
   if (examId && traineeId) {
     await db()
       .delete(examSubmissions)
@@ -189,7 +165,6 @@ async function adminLogin(page: Page) {
   await page.waitForURL(/\/dashboard/);
 }
 
-/** Starts (or resumes) the E2E exam from the student's assessments page. */
 async function startExam(page: Page) {
   await page.goto("/assessments");
   const card = page.locator('[data-slot="card"]').filter({ hasText: EXAM_TITLE }).first();
@@ -197,10 +172,6 @@ async function startExam(page: Page) {
   await expect(page.getByText(QUESTION_TEXT)).toBeVisible({ timeout: 20_000 });
 }
 
-/**
- * The player requests fullscreen on mount; if headless rejected that (no user
- * gesture), a click is a user gesture and the player re-requests fullscreen.
- */
 async function ensureFullscreen(page: Page) {
   await page
     .waitForFunction(() => Boolean(document.fullscreenElement), undefined, { timeout: 10_000 })
@@ -223,11 +194,10 @@ test("auto-submits after Escape is pressed more than twice", async ({ browser })
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
 
-  // Two presses: still taking the exam.
   await expect(page.getByText(QUESTION_TEXT)).toBeVisible();
 
   await page.keyboard.press("Escape");
-  // Third press auto-submits and explains why.
+
   await expect(page.getByText(/Escape was pressed 3 times/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Submitted Successfully/)).toBeVisible();
 
@@ -243,14 +213,11 @@ test("auto-submits after the trainee stays away from the exam screen for more th
   await startExam(page);
   await ensureFullscreen(page);
 
-  // Leaving fullscreen is what Escape does on a real desktop.
   await page.evaluate(() => document.exitFullscreen().catch(() => {}));
   await page.waitForFunction(() => !document.fullscreenElement);
 
-  // Still taking the exam shortly after leaving…
   await expect(page.getByText(QUESTION_TEXT)).toBeVisible();
 
-  // …but after the 10-second grace period it auto-submits.
   await expect(page.getByText(/more than 10 seconds/)).toBeVisible({ timeout: 25_000 });
   await expect(page.getByText(/Submitted Successfully/)).toBeVisible();
 
@@ -267,12 +234,10 @@ test("does not submit when the trainee returns within 10 seconds", async ({ brow
   await page.evaluate(() => document.exitFullscreen().catch(() => {}));
   await page.waitForFunction(() => !document.fullscreenElement);
 
-  // Trainee clicks back into the exam well inside the 10-second window.
   await page.waitForTimeout(2_000);
   await page.getByText(QUESTION_TEXT).click();
   await page.waitForFunction(() => Boolean(document.fullscreenElement), undefined, { timeout: 10_000 });
 
-  // More than 10 seconds after leaving: still taking the exam, no submit.
   await page.waitForTimeout(11_000);
   await expect(page.getByText(QUESTION_TEXT)).toBeVisible();
   await expect(page.getByText(/Submitted Successfully/)).not.toBeVisible();
@@ -283,7 +248,7 @@ test("does not submit when the trainee returns within 10 seconds", async ({ brow
 test("an admin can reopen an auto-submitted exam for a trainee while it is still open", async ({
   browser,
 }) => {
-  // Student: get auto-submitted by pressing Escape three times.
+
   const studentContext = await browser.newContext();
   const studentPage = await studentContext.newPage();
   await studentLogin(studentPage);
@@ -293,7 +258,6 @@ test("an admin can reopen an auto-submitted exam for a trainee while it is still
   await studentPage.keyboard.press("Escape");
   await expect(studentPage.getByText(/Escape was pressed 3 times/)).toBeVisible({ timeout: 20_000 });
 
-  // Admin: reopen from the Trainees dialog.
   const adminContext = await browser.newContext();
   const adminPage = await adminContext.newPage();
   await adminLogin(adminPage);
@@ -304,7 +268,6 @@ test("an admin can reopen an auto-submitted exam for a trainee while it is still
   await adminPage.getByRole("button", { name: "Reopen exam", exact: true }).click();
   await expect(adminPage.getByText(/Override granted/)).toBeVisible({ timeout: 20_000 });
 
-  // Student: the exam is resumable where they left off.
   await studentPage.goto("/assessments");
   await expect(studentPage.getByRole("button", { name: /Resume/ })).toBeVisible({ timeout: 20_000 });
   await studentPage.getByRole("button", { name: /Resume/ }).click();

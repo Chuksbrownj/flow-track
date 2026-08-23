@@ -13,10 +13,6 @@ const SidebarContext = React.createContext<SidebarContextValue | null>(null);
 
 const STORAGE_KEY = "flowtrack:sidebar:collapsed";
 
-// ---- persisted preference as an external store ----------------------------
-// A tiny store around localStorage so the preference survives reloads without
-// calling setState inside an effect (SSR-safe via the server snapshot).
-
 let cached: boolean | null = null;
 const listeners = new Set<() => void>();
 
@@ -36,7 +32,7 @@ function writeStored(value: boolean) {
   try {
     window.localStorage.setItem(STORAGE_KEY, value ? "1" : "0");
   } catch {
-    // ignore storage errors
+
   }
   listeners.forEach((listener) => listener());
 }
@@ -63,7 +59,6 @@ function getSnapshot() {
 function getServerSnapshot() {
   return false; // server always renders expanded to match the default
 }
-// ---------------------------------------------------------------------------
 
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const collapsed = React.useSyncExternalStore(

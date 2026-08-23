@@ -2,7 +2,6 @@ import { desc, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { traineeChangeLogs, trainees, users } from "@/db/schema";
 
-/** Each log entry lives for 5 days, then is purged. */
 export const TRAINEE_LOG_TTL_DAYS = 5;
 
 export type TraineeLogAction =
@@ -25,9 +24,6 @@ export type TraineeLogRow = {
   createdAt: string;
 };
 
-/**
- * Records one change to a trainee's details (call after the change is saved).
- */
 export async function recordTraineeChange(input: {
   traineeId: string;
   actorId?: string | null;
@@ -48,15 +44,11 @@ export async function recordTraineeChange(input: {
       after: input.after ?? null,
     });
   } catch (error) {
-    // Logging must never break the underlying operation.
+
     console.error("recordTraineeChange: could not write log", error);
   }
 }
 
-/**
- * Removes log entries older than 5 days. Idempotent; call it before reading
- * the history so expired entries are cleared "per change" as requested.
- */
 export async function purgeTraineeLogs() {
   const cutoff = new Date(Date.now() - TRAINEE_LOG_TTL_DAYS * 24 * 60 * 60 * 1000);
   try {
@@ -66,7 +58,6 @@ export async function purgeTraineeLogs() {
   }
 }
 
-/** Lists the change history, newest first, with trainee and actor names. */
 export async function listTraineeLogs(limit = 200): Promise<TraineeLogRow[]> {
   await purgeTraineeLogs();
 
@@ -100,7 +91,6 @@ export async function listTraineeLogs(limit = 200): Promise<TraineeLogRow[]> {
   });
 }
 
-/** Human-readable label for a change action/field combination. */
 export function describeTraineeChange(row: TraineeLogRow): string {
   const fieldLabel =
     row.field === "registrationNumber"

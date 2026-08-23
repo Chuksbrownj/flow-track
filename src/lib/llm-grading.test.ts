@@ -7,9 +7,7 @@ import {
 } from "@/lib/llm-grading";
 
 const updateMock = vi.hoisted(() => ({ update: vi.fn() }));
-// Results returned by the mocked select queries, in call order per sweep: the
-// pending submissions query first, then the written-questions query. `calls`
-// is reset before each sweep so the ordering is deterministic per test.
+
 const selectMock = vi.hoisted(() => ({
   calls: 0,
   pending: [] as unknown[],

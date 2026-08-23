@@ -31,8 +31,7 @@ const { mockDb, mockCalls } = vi.hoisted(() => {
               return [{ count: 1, resetAt: new Date(Date.now() + 60_000) }];
             },
           };
-          // Awaiting onConflictDoUpdate directly (no .returning chained) must
-          // also execute the UPSERT.
+
           return {
             ...result,
             then: (resolve: (value: unknown) => void) => {
@@ -96,7 +95,6 @@ describe("rateLimit opportunistic sweep", () => {
   it("still enforces the limit", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.999);
 
-    // The mock always returns count 1, so a limit of 0 must block the request.
     const result = await rateLimit("test:key", 0, 60_000);
 
     expect(result.ok).toBe(false);
@@ -108,10 +106,6 @@ describe("rateLimit opportunistic sweep", () => {
 
     await rateLimit("test:key", 5, 60_000);
 
-    // Regressions: an expired window must start a fresh window (count 1)
-    // instead of incrementing forever, so a lockout can never become permanent.
-    // The literal SQL text lives in the template's queryChunks as string
-    // chunks; params (columns/dates) are skipped.
     const sqlText = (value: unknown) => {
       const chunks = (value as { queryChunks?: unknown[] }).queryChunks ?? [];
       return chunks

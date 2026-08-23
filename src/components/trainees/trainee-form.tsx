@@ -25,7 +25,7 @@ export type TraineeRow = {
   status: string;
   createdAt: string;
   hasDevice?: boolean;
-  /** Set when a sign-in account is linked to this trainee. */
+  
   userId?: string | null;
 };
 

@@ -80,7 +80,7 @@ export function StaffClient({
 }: {
   currentUserId: string;
   staff: StaffRow[];
-  /** Active course names (dynamic — admins pick their own course on first login). */
+  
   courses: string[];
 }) {
   const router = useRouter();
