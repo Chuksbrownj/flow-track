@@ -8,7 +8,7 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "node",
+    environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     // Real-database tests run via `npm run test:integration` instead.
     exclude: ["**/*.integration.test.ts"],
