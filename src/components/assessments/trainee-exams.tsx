@@ -100,6 +100,12 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
             : null;
         const awaitingGrading = hasResult && !submission!.graded;
         const busy = pendingId === exam.id;
+        const expired = exam.closesAt ? new Date(exam.closesAt).getTime() < Date.now() : false;
+        const displayStatus = exam.takeable
+          ? "pending"
+          : exam.status === "closed" || expired
+            ? "closed"
+            : exam.status;
 
         return (
           <Card key={exam.id}>
@@ -112,7 +118,7 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
                     {hasResult ? (
                       <StatusBadge status={submission!.status} />
                     ) : (
-                      <StatusBadge status={exam.takeable ? "pending" : exam.status} />
+                      <StatusBadge status={displayStatus} />
                     )}
                   </CardTitle>
                   <CardDescription className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -153,7 +159,7 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
                     </Button>
                   ) : (
                     <Button size="sm" variant="outline" disabled>
-                      {exam.status === "closed" ? "Closed" : "Not open yet"}
+                      {exam.status === "closed" || expired ? "Closed" : "Not open yet"}
                     </Button>
                   )}
                 </div>

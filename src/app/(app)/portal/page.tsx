@@ -1,9 +1,9 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { Clock } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth-guard";
 import { db } from "@/db/client";
-import { assessmentScores, courses, trainees, trainingSchedule } from "@/db/schema";
+import { assessmentScores, courses, exams, examSubmissions, trainees, trainingSchedule } from "@/db/schema";
 import { formatDay, formatMonth, formatTime, formatWeek, todayStr } from "@/lib/date";
 
 export const metadata = { title: "My dashboard" };
@@ -29,7 +29,7 @@ export default async function PortalPage() {
     );
   }
 
-  const [latestRows, courseRows, upcomingSessions] = await Promise.all([
+  const [latestRows, courseRows, upcomingSessions, openExamRows, submissionRows] = await Promise.all([
     db()
       .select({
         week: assessmentScores.week,
@@ -46,7 +46,36 @@ export default async function PortalPage() {
       .where(eq(trainingSchedule.date, todayStr()))
       .orderBy(trainingSchedule.startTime)
       .limit(3),
+    db()
+      .select({
+        id: exams.id,
+        title: exams.title,
+        topic: exams.topic,
+        durationMinutes: exams.durationMinutes,
+        opensAt: exams.opensAt,
+        closesAt: exams.closesAt,
+      })
+      .from(exams)
+      .where(and(eq(exams.status, "open"), isNull(exams.deletedAt)))
+      .orderBy(desc(exams.createdAt)),
+    db()
+      .select({ examId: examSubmissions.examId, status: examSubmissions.status })
+      .from(examSubmissions)
+      .where(eq(examSubmissions.traineeId, trainee.id)),
   ]);
+
+  const now = new Date();
+  const submittedExamIds = new Set(
+    submissionRows
+      .filter((s) => s.status === "submitted" || s.status === "graded")
+      .map((s) => s.examId)
+  );
+  const activeExams = openExamRows.filter(
+    (exam) =>
+      !submittedExamIds.has(exam.id) &&
+      (!exam.opensAt || now >= exam.opensAt) &&
+      (!exam.closesAt || now <= exam.closesAt)
+  );
 
   const latestByCourse = new Map<string, { week: string; score: number }>();
   for (const row of latestRows) {
@@ -102,6 +131,27 @@ export default async function PortalPage() {
         <div className="rounded-xl border border-secondary/30 bg-secondary-container/10 px-4 py-3 text-sm text-on-secondary-container">
           Your account is awaiting confirmation by a trainer. You&apos;ll be able to use the
           programme features once your registration is approved.
+        </div>
+      ) : null}
+
+      {activeExams.length > 0 ? (
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-on-surface">
+                Open Assessment{activeExams.length === 1 ? "" : "s"} Available
+              </h2>
+              <p className="mt-0.5 text-sm text-on-surface-variant">
+                {activeExams.map((e) => `${e.title} (${e.topic} · ${e.durationMinutes} min)`).join(" · ")}
+              </p>
+            </div>
+            <a
+              href="/assessments"
+              className="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Take Assessment
+            </a>
+          </div>
         </div>
       ) : null}
 
