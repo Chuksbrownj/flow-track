@@ -1,7 +1,10 @@
 export type CellStyle = {
   bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
   align?: "left" | "center" | "right";
-  format?: "general" | "currency" | "percent";
+  format?: "general" | "currency" | "percent" | "number";
+  bg?: string;
 };
 
 export type SpreadsheetData = {
