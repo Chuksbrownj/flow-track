@@ -1210,15 +1210,23 @@ export async function overrideSubmission(submissionId: string): Promise<ActionRe
     return { ok: false, error: "You can only override exams you created." };
   }
 
+  const now = new Date();
+  const durationMs = exam.durationMinutes * 60_000;
+  const stoppedAt = submission.submittedAt ?? now;
+  const elapsedMs = Math.max(0, stoppedAt.getTime() - submission.startedAt.getTime());
+  // Preserve remaining time from when the trainee stopped (at least 1 minute if time had already expired).
+  const clampedElapsedMs = Math.min(elapsedMs, Math.max(0, durationMs - 60_000));
+  const resumedStartedAt = new Date(now.getTime() - clampedElapsedMs);
+
   try {
     await db()
       .update(examSubmissions)
       .set({
         status: "in_progress",
-        startedAt: new Date(), // reset the countdown so resuming actually works
+        startedAt: resumedStartedAt,
         submittedAt: null,
         fullscreenViolations: 0,
-        overriddenAt: new Date(),
+        overriddenAt: now,
         overriddenById: staff.id,
       })
       .where(eq(examSubmissions.id, submissionId));
