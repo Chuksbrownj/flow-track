@@ -1250,6 +1250,72 @@ describe("parseQuestionFile — PDF", () => {
       errors: ["Could not read the PDF. Make sure it is a valid .pdf file."],
     });
   });
+
+  it("parses PDFs with wrapped lines, inline options, and a multi-column answer key", async () => {
+    const file = await pdfFile([
+      "Data Analysis Examination: Excel, Power BI",
+      "and SQL",
+      "Total questions: 4 (objective) | Marks: 1 per question | Time suggested: 60 minutes",
+      "Instruction: Choose the one correct answer for each question.",
+      "SECTION A: MICROSOFT EXCEL (Questions 1-4)",
+      "1. Which function searches the first column of a range and returns a value from another column in",
+      "the same row? A. HLOOKUP B. COUNTIF C. MATCH D. VLOOKUP",
+      "2. Which symbol is used to make a cell reference absolute (e.g. $A$1)? A. # B. & C. $ D. @",
+      "3. Which tool on the Data tab deletes repeated rows from a dataset? A. Remove Duplicates B.",
+      "Filter C. Sort D. Subtotal",
+      "4. What is the On-premises data gateway used for? A. Refreshing data from on-premises sources",
+      "in Power BI Service B. Designing visuals C. Creating DAX measures D. Exporting reports to PDF",
+      "ANSWER KEY",
+      "Q Ans Q Ans",
+      "1 D 3 A",
+      "2 C 4 A",
+    ]);
+
+    const result = await parseQuestionFile(file);
+
+    expect(result.ok).toBe(true);
+    expect(result.imported).toBe(4);
+    expect(result.questions).toEqual([
+      {
+        type: "objective",
+        prompt:
+          "Which function searches the first column of a range and returns a value from another column in the same row?",
+        options: ["HLOOKUP", "COUNTIF", "MATCH", "VLOOKUP"],
+        correctOption: 3,
+        correctOptions: null,
+        points: 1,
+      },
+      {
+        type: "objective",
+        prompt: "Which symbol is used to make a cell reference absolute (e.g. $A$1)?",
+        options: ["#", "&", "$", "@"],
+        correctOption: 2,
+        correctOptions: null,
+        points: 1,
+      },
+      {
+        type: "objective",
+        prompt: "Which tool on the Data tab deletes repeated rows from a dataset?",
+        options: ["Remove Duplicates", "Filter", "Sort", "Subtotal"],
+        correctOption: 0,
+        correctOptions: null,
+        points: 1,
+      },
+      {
+        type: "objective",
+        prompt: "What is the On-premises data gateway used for?",
+        options: [
+          "Refreshing data from on-premises sources in Power BI Service",
+          "Designing visuals",
+          "Creating DAX measures",
+          "Exporting reports to PDF",
+        ],
+        correctOption: 0,
+        correctOptions: null,
+        points: 1,
+      },
+    ]);
+  });
 });
 
 describe("parseQuestionFile — Word (.doc)", () => {

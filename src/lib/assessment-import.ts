@@ -307,18 +307,44 @@ export function parseQuestionText(text: string): ImportResult {
     );
 
   const keyStart = lines.findIndex(isAnswerKeyHeader);
+  const contentLines = keyStart >= 0 ? lines.slice(0, keyStart) : lines;
+
+  const withoutNumber = (line: string) => {
+    const match = QUESTION_NUMBER.exec(line);
+    return match ? line.slice(match[0].length).trim() : line;
+  };
 
   const blocks: { lines: string[]; start: number }[] = [];
   let current: string[] = [];
   let currentStart = 0;
-  lines.forEach((line, index) => {
-    const continuesQuestion =
-      OPTION_LINE.test(line) || ANSWER_LINE.test(line) || POINTS_LINE.test(line);
+  let currentStartedWithNumber = false;
+  let currentHasTerminator = false;
+
+  contentLines.forEach((line, index) => {
+    const startsWithNumber =
+      QUESTION_NUMBER.test(line) && !isHeaderLine(withoutNumber(line));
+    const isMetaLine = ANSWER_LINE.test(line) || POINTS_LINE.test(line);
+    const isOption = OPTION_LINE.test(line);
+    const continuesNumberedBlock =
+      currentStartedWithNumber &&
+      !currentHasTerminator &&
+      !startsWithNumber &&
+      !isHeaderLine(line) &&
+      !isLabelLine(line);
+
+    const continuesQuestion = isOption || isMetaLine || continuesNumberedBlock;
     if (!continuesQuestion && current.length > 0) {
       blocks.push({ lines: current, start: currentStart });
       current = [];
+      currentStartedWithNumber = false;
+      currentHasTerminator = false;
     }
-    if (current.length === 0) currentStart = index;
+    if (current.length === 0) {
+      currentStart = index;
+      currentStartedWithNumber = startsWithNumber;
+      currentHasTerminator = false;
+    }
+    if (isMetaLine) currentHasTerminator = true;
     current.push(line);
   });
   if (current.length > 0) blocks.push({ lines: current, start: currentStart });
@@ -342,20 +368,13 @@ export function parseQuestionText(text: string): ImportResult {
   const errors: string[] = [];
 
   blocks.forEach((block, blockIndex) => {
-
-    if (keyStart >= 0 && block.start >= keyStart) return;
-
-    const optionLines: { letter: string; text: string }[] = [];
+    let optionLines: { letter: string; text: string }[] = [];
     const promptCandidates: { line: string; lineIndex: number }[] = [];
+    const bodyLines: { line: string; lineIndex: number }[] = [];
     let correct: string | null = null;
     let points: number | null = null;
 
     block.lines.forEach((line, lineIndex) => {
-      const optionMatch = OPTION_LINE.exec(line);
-      if (optionMatch) {
-        optionLines.push({ letter: optionMatch[1].toUpperCase(), text: optionMatch[2].trim() });
-        return;
-      }
       const answerMatch = ANSWER_LINE.exec(line);
       if (answerMatch) {
         correct = answerMatch[1].toUpperCase();
@@ -366,28 +385,62 @@ export function parseQuestionText(text: string): ImportResult {
         points = Number(pointsMatch[1]);
         return;
       }
+      bodyLines.push({ line, lineIndex });
+
+      const optionMatch = OPTION_LINE.exec(line);
+      if (optionMatch) {
+        optionLines.push({ letter: optionMatch[1].toUpperCase(), text: optionMatch[2].trim() });
+        return;
+      }
+      if (optionLines.length > 0) {
+        // Wrapped continuation line of the preceding option.
+        optionLines[optionLines.length - 1].text = `${optionLines[optionLines.length - 1].text} ${line}`.trim();
+        return;
+      }
       promptCandidates.push({ line, lineIndex });
     });
 
-    const withoutNumber = (line: string) => {
-      const match = QUESTION_NUMBER.exec(line);
-      return match ? line.slice(match[0].length).trim() : line;
-    };
+    const isSkippedStructureLine = (line: string, lineIndex: number) =>
+      isHeaderLine(withoutNumber(line)) ||
+      isLabelLine(withoutNumber(line)) ||
+      isOpeningTitle(withoutNumber(line), blockIndex, lineIndex) ||
+      (parsed.length === 0 &&
+        !QUESTION_NUMBER.test(line) &&
+        !/[?.!]\s*$/.test(line) &&
+        /^[a-z]/.test(line) &&
+        line.length <= 60);
+
     const promptLines = promptCandidates.filter(
-      ({ line, lineIndex }) =>
-        !isHeaderLine(withoutNumber(line)) &&
-        !isLabelLine(withoutNumber(line)) &&
-        !isOpeningTitle(withoutNumber(line), blockIndex, lineIndex)
+      ({ line, lineIndex }) => !isSkippedStructureLine(line, lineIndex)
     );
 
-    let prompt: string | null = null;
-    if (promptLines.length > 0) {
-      prompt = promptLines[0].line;
-    } else if (optionLines.length > 0) {
+    const hasInlineInsideOptions =
+      optionLines.length >= 2 &&
+      optionLines.some((opt) => extractInlineOptions(`${opt.letter}. ${opt.text}`) !== null);
 
-      prompt = promptCandidates[0]?.line ?? null;
+    let prompt: string | null = null;
+
+    if (optionLines.length < 2 || hasInlineInsideOptions) {
+      const filteredBody = bodyLines.filter(
+        ({ line, lineIndex }) => !isSkippedStructureLine(line, lineIndex)
+      );
+      const joinedBody = filteredBody.map(({ line }) => line).join(" ").trim();
+      const inline = joinedBody ? extractInlineOptions(joinedBody) : null;
+      if (inline) {
+        optionLines = inline.optionLines;
+        prompt = inline.prompt || promptCandidates[0]?.line || null;
+      } else if (promptLines.length > 0) {
+        optionLines = [];
+        prompt = promptLines.map(({ line }) => line).join(" ").trim();
+      } else if (optionLines.length > 0) {
+        prompt = promptCandidates[0]?.line ?? null;
+      } else {
+        return; // the whole block was a title / header — skip it
+      }
+    } else if (promptLines.length > 0) {
+      prompt = promptLines.map(({ line }) => line).join(" ").trim();
     } else {
-      return; // the whole block was a title / header — skip it
+      prompt = promptCandidates[0]?.line ?? null;
     }
     if (!prompt) return;
 
@@ -555,6 +608,66 @@ function parseAnswerLetters(raw: string): string[] {
     .filter((letter) => /^[A-F]$/.test(letter));
 }
 
+function extractInlineOptions(
+  text: string
+): { prompt: string; optionLines: { letter: string; text: string }[] } | null {
+  const MARKER = /(?:^|\s)(?:([A-F])[).:]|([a-f])\))\s+/g;
+  type MarkerMatch = { letter: string; markerStart: number; contentStart: number };
+  const matches: MarkerMatch[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = MARKER.exec(text)) !== null) {
+    const letter = (match[1] ?? match[2]).toUpperCase();
+    const leadingSpace = match[0].startsWith(" ") ? 1 : 0;
+    matches.push({
+      letter,
+      markerStart: match.index + leadingSpace,
+      contentStart: match.index + match[0].length,
+    });
+  }
+
+  if (matches.length < 2) return null;
+
+  const firstB = matches.findIndex((m) => m.letter === "B");
+  if (firstB < 0) return null;
+
+  // Use the last "A" before the first "B" so prose like "Plan A. ... A. opt1 B. opt2" still works.
+  let startIdx = -1;
+  for (let i = firstB - 1; i >= 0; i -= 1) {
+    if (matches[i].letter === "A") {
+      startIdx = i;
+      break;
+    }
+  }
+  if (startIdx < 0) return null;
+
+  const expected = ["A", "B", "C", "D", "E", "F"];
+  const selected: MarkerMatch[] = [matches[startIdx]];
+  let nextExpected = 1;
+  for (let i = startIdx + 1; i < matches.length && nextExpected < expected.length; i += 1) {
+    if (matches[i].letter === expected[nextExpected]) {
+      selected.push(matches[i]);
+      nextExpected += 1;
+    }
+  }
+
+  if (selected.length < 2) return null;
+
+  const optionLines = selected.map((marker, idx) => {
+    const end = idx + 1 < selected.length ? selected[idx + 1].markerStart : text.length;
+    return {
+      letter: marker.letter,
+      text: text.slice(marker.contentStart, end).trim(),
+    };
+  });
+
+  if (optionLines.some((opt) => opt.text.length === 0)) return null;
+
+  return {
+    prompt: text.slice(0, selected[0].markerStart).trim(),
+    optionLines,
+  };
+}
+
 const QUESTION_STARTER =
   /^(?:what|why|when|where|which|who|whose|how|is|are|was|were|do|does|did|can|could|should|would|will|state|write|define|explain|list|name|outline|describe|discuss|distinguish|compare|contrast|identify|enumerate|mention|give|draw|label|match|fill|complete|calculate|compute|evaluate|justify|show|prove|derive|convert|simplify|solve|find|differentiate)\b/i;
 
@@ -578,7 +691,7 @@ function isHeaderLine(line: string): boolean {
   ) {
     return true;
   }
-  if (/^(?:instructions?|duration|time\s+allowed|total\s+marks?|maximum\s+marks?)\b/i.test(text)) return true;
+  if (/^(?:instructions?|duration|time\s+(?:allowed|suggested)|total\s+(?:questions?|marks?)|maximum\s+marks?|marks?\s*:)\b/i.test(text)) return true;
   if (/^(?:the end|end of (?:the )?(?:paper|examination|exam|test)|good luck)\b/i.test(text)) return true;
 
   if (/^use\s+(?:only\s+)?(?:a|an|blue|black|dark|red|green|ballpoint|biro|pencil|ink)\b/i.test(text)) return true;
