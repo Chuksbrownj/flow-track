@@ -456,7 +456,8 @@ export function evaluateSheet(data: SpreadsheetData): Record<string, string | nu
       for (let i = 0; i < sumRange.length; i += 1) {
         let ok = true;
         for (let p = 1; p + 1 < args.length; p += 2) {
-          const critRange = args[p]?.kind === "range" ? args[p].refs : [];
+          const critArg = args[p];
+          const critRange = critArg?.kind === "range" ? critArg.refs : [];
           const crit = scalar(p + 1);
           if (!critRange[i] || !matchesCriteria(getCell(critRange[i]), crit)) {
             ok = false;
@@ -507,7 +508,8 @@ export function evaluateSheet(data: SpreadsheetData): Record<string, string | nu
 
     if (fn === "MATCH") {
       const lookup = toStr(scalar(0)).toLowerCase();
-      const range = args[0 + 1]?.kind === "range" ? args[1].refs : [];
+      const rangeArg = args[1];
+      const range = rangeArg?.kind === "range" ? rangeArg.refs : [];
       for (let i = 0; i < range.length; i += 1) {
         if (toStr(getCell(range[i])).toLowerCase() === lookup) return i + 1;
       }
