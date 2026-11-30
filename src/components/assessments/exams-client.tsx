@@ -303,6 +303,10 @@ export function ExamsClient({
         <div className="space-y-4">
           {exams.map((exam) => {
             const expanded = expandedId === exam.id;
+            const expired =
+              exam.status === "open" && exam.closesAt
+                ? new Date(exam.closesAt).getTime() < Date.now()
+                : false;
             return (
               <Card key={exam.id}>
                 <CardHeader className="pb-3">
@@ -310,7 +314,7 @@ export function ExamsClient({
                     <div className="min-w-0">
                       <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                         {exam.title}
-                        <StatusBadge status={exam.status} />
+                        <StatusBadge status={expired ? "closed" : exam.status} />
                         <Badge variant="secondary">{exam.topic}</Badge>
                       </CardTitle>
                       <CardDescription className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -361,7 +365,7 @@ export function ExamsClient({
                           <ShieldCheck className="h-4 w-4" />
                           Open
                         </Button>
-                      ) : exam.status === "open" ? (
+                      ) : exam.status === "open" && !expired ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -371,7 +375,7 @@ export function ExamsClient({
                           <XCircle className="h-4 w-4" />
                           Close
                         </Button>
-                      ) : exam.status === "closed" ? (
+                      ) : exam.status === "closed" || expired ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -459,7 +463,8 @@ export function ExamsClient({
                           {exam.submissions.map((submission) => {
                             const hasWritten = submission.writtenQuestions.length > 0;
                             const canGrade = submission.status === "submitted" && hasWritten;
-                            const canOverride = submission.status === "submitted" && exam.status === "open";
+                            const canOverride =
+                              submission.status === "submitted" && exam.status === "open" && !expired;
                             const pct = percent(submission.autoScore, submission.writtenScore, submission.totalPoints);
                             const isSubExpanded = expandedSubmissionId === submission.id;
                             return (

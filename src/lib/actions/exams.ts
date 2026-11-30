@@ -633,8 +633,9 @@ export async function reopenExam(examId: string): Promise<ActionResult> {
   if (!isUuid(examId)) return { ok: false, error: "Exam not found." };
   const { exam, error } = await canManageExam(examId, staff);
   if (!exam) return { ok: false, error: error ?? "Cannot manage this exam." };
-  if (exam.status !== "closed") {
-    return { ok: false, error: "Only closed exams can be reopened." };
+  const isExpired = exam.status === "open" && exam.closesAt !== null && exam.closesAt.getTime() < Date.now();
+  if (exam.status !== "closed" && !isExpired) {
+    return { ok: false, error: "Only closed or expired exams can be reopened." };
   }
 
   const now = new Date();
