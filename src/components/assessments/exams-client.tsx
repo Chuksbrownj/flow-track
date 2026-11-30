@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition, type FormEvent } from "react";
+import { Fragment, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -442,53 +442,60 @@ export function ExamsClient({
                           Questions ({exam.questions.length})
                         </p>
                         <ul className="divide-y rounded-lg border">
-                          {exam.questions.map((question, qIndex) => (
-                            <li
-                              key={question.id}
-                              className="flex items-start justify-between gap-3 px-3 py-2"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate text-sm">
-                                  <span className="text-muted-foreground">{qIndex + 1}.</span>{" "}
-                                  {question.prompt}
-                                </p>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                  {question.section ? `${question.section} · ` : ""}
-                                  {question.type === "written"
-                                    ? "Written"
-                                    : question.type === "multiple"
-                                      ? "Multiple answer"
-                                      : "Objective"}
-                                  {" · "}
-                                  {question.points} pt{question.points === 1 ? "" : "s"}
-                                </p>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-muted-foreground"
-                                  title="Edit question"
-                                  onClick={() =>
-                                    exam.submissions.length > 0
-                                      ? setConfirmEditTarget({ exam, question })
-                                      : setEditQuestionTarget({ exam, question })
-                                  }
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 shrink-0 text-destructive"
-                                  title="Delete question"
-                                  onClick={() => setDeleteQuestionTarget({ exam, question })}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            </li>
-                          ))}
+                          {exam.questions.map((question, qIndex) => {
+                            const prevSection = qIndex > 0 ? exam.questions[qIndex - 1].section : null;
+                            const showSection = Boolean(question.section && question.section !== prevSection);
+                            return (
+                              <Fragment key={question.id}>
+                                {showSection ? (
+                                  <li className="bg-muted/40 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                    {question.section}
+                                  </li>
+                                ) : null}
+                                <li className="flex items-start justify-between gap-3 px-3 py-2">
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm">
+                                      <span className="text-muted-foreground">{qIndex + 1}.</span>{" "}
+                                      {question.prompt}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                      {question.type === "written"
+                                        ? "Written"
+                                        : question.type === "multiple"
+                                          ? "Multiple answer"
+                                          : "Objective"}
+                                      {" · "}
+                                      {question.points} pt{question.points === 1 ? "" : "s"}
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-muted-foreground"
+                                      title="Edit question"
+                                      onClick={() =>
+                                        exam.submissions.length > 0
+                                          ? setConfirmEditTarget({ exam, question })
+                                          : setEditQuestionTarget({ exam, question })
+                                      }
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 shrink-0 text-destructive"
+                                      title="Delete question"
+                                      onClick={() => setDeleteQuestionTarget({ exam, question })}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </li>
+                              </Fragment>
+                            );
+                          })}
                         </ul>
                       </div>
                     ) : null}
@@ -1020,20 +1027,28 @@ function SavedQuestionsPreviewDialog({
         </p>
       ) : (
         <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
-          {questions.map((question, index) => (
-            <li key={question.id} className="rounded-lg border p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">
-                      {index + 1}. {question.prompt}
-                    </span>
-                    {question.section ? <Badge variant="outline">{question.section}</Badge> : null}
-                    <Badge variant="secondary">{typeLabel(question.type)}</Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {question.points} pt{question.points === 1 ? "" : "s"}
-                    </span>
-                  </div>
+          {questions.map((question, index) => {
+            const prevSection = index > 0 ? questions[index - 1].section : null;
+            const showSection = Boolean(question.section && question.section !== prevSection);
+            return (
+              <Fragment key={question.id}>
+                {showSection ? (
+                  <li className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {question.section}
+                  </li>
+                ) : null}
+                <li className="rounded-lg border p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium">
+                          {index + 1}. {question.prompt}
+                        </span>
+                        <Badge variant="secondary">{typeLabel(question.type)}</Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {question.points} pt{question.points === 1 ? "" : "s"}
+                        </span>
+                      </div>
                   {question.options ? (
                     <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
                       {question.options.map((option, optionIndex) => (
@@ -1061,7 +1076,9 @@ function SavedQuestionsPreviewDialog({
                 ) : null}
               </div>
             </li>
-          ))}
+              </Fragment>
+            );
+          })}
         </ul>
       )}
       <DialogFooter showCloseButton={false}>
@@ -1358,20 +1375,30 @@ function PreviewQuestionsDialog({
             </p>
           ) : (
             <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
-              {filtered.map(({ question, index }) =>
-                index === editingIndex ? (
-                  <li key={index} className="rounded-lg border p-3">
-                    <InlineQuestionEditor
-                      initial={question}
-                      onSave={(updated) => {
-                        onEdit(index, updated);
-                        setEditingIndex(null);
-                      }}
-                      onCancel={() => setEditingIndex(null)}
-                    />
-                  </li>
-                ) : (
-                  <li key={index} className="rounded-lg border p-3">
+              {filtered.map(({ question, index }, filteredIndex) => {
+                const prevSection =
+                  filteredIndex > 0 ? filtered[filteredIndex - 1].question.section : null;
+                const showSection = Boolean(question.section && question.section !== prevSection);
+                return (
+                  <Fragment key={index}>
+                    {showSection ? (
+                      <li className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {question.section}
+                      </li>
+                    ) : null}
+                    {index === editingIndex ? (
+                      <li className="rounded-lg border p-3">
+                        <InlineQuestionEditor
+                          initial={question}
+                          onSave={(updated) => {
+                            onEdit(index, updated);
+                            setEditingIndex(null);
+                          }}
+                          onCancel={() => setEditingIndex(null)}
+                        />
+                      </li>
+                    ) : (
+                      <li className="rounded-lg border p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-start gap-1.5">
                         <Button
@@ -1397,7 +1424,6 @@ function PreviewQuestionsDialog({
                             <span className="text-sm font-medium">
                               {index + 1}. {question.prompt}
                             </span>
-                            {question.section ? <Badge variant="outline">{question.section}</Badge> : null}
                             <Badge variant="secondary">{typeLabel(question.type)}</Badge>
                             <span className="text-xs text-muted-foreground">{pointsLabel(question.points)}</span>
                           </div>
@@ -1441,8 +1467,10 @@ function PreviewQuestionsDialog({
                       </div>
                     </div>
                   </li>
-                )
-              )}
+                    )}
+                  </Fragment>
+                );
+              })}
             </ul>
           )}
         </>

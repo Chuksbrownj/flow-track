@@ -422,6 +422,8 @@ export function parseQuestionText(text: string): ImportResult {
       isLabelLine(withoutNumber(line)) ||
       isOpeningTitle(withoutNumber(line), blockIndex, lineIndex) ||
       (parsed.length === 0 &&
+        blockIndex <= 1 &&
+        lineIndex === 0 &&
         !QUESTION_NUMBER.test(line) &&
         !/[?.!]\s*$/.test(line) &&
         /^[a-z]/.test(line) &&
