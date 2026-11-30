@@ -2,13 +2,14 @@
 
 import { useMemo, useRef, useState } from "react";
 import { RotateCcw, Upload } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { parseSpreadsheetStarterFile } from "@/lib/actions/exams";
 import {
   colIndexToLetter,
   evaluateSheet,
   formatCellRef,
-  workbookToSpreadsheetData,
   type SpreadsheetData,
 } from "@/lib/spreadsheet";
 
@@ -70,11 +71,16 @@ export function SpreadsheetEditor({
 
   async function handleFileUpload(file: File) {
     if (!onChange) return;
-    const buffer = await file.arrayBuffer();
-    const parsed = workbookToSpreadsheetData(buffer);
-    onChange(parsed);
-    setSelected("A1");
-    setEditing(null);
+    const formData = new FormData();
+    formData.set("file", file);
+    const result = await parseSpreadsheetStarterFile(formData);
+    if (result.ok && result.data) {
+      onChange(result.data);
+      setSelected("A1");
+      setEditing(null);
+    } else {
+      toast.error(result.error ?? "Could not load spreadsheet.");
+    }
   }
 
   return (

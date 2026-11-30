@@ -33,6 +33,7 @@ import {
   parseSpreadsheetConfig,
   type SpreadsheetData,
 } from "@/lib/spreadsheet";
+import { workbookToSpreadsheetData } from "@/lib/spreadsheet-import";
 import { value, type ActionResult } from "@/lib/actions/utils";
 import type { UserRole } from "@/types/user-role";
 
@@ -152,6 +153,25 @@ export async function createExam(formData: FormData): Promise<ActionResult & { i
     return { ok: true, id: created.id };
   } catch {
     return { ok: false, error: "Could not create the exam. Try again." };
+  }
+}
+
+export async function parseSpreadsheetStarterFile(
+  formData: FormData
+): Promise<ActionResult & { data?: SpreadsheetData }> {
+  await requireStaff();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: "Choose an .xlsx, .xls, or .csv file." };
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return { ok: false, error: "The file is too large (maximum 5 MB)." };
+  }
+  try {
+    const data = workbookToSpreadsheetData(await file.arrayBuffer());
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "Could not read the spreadsheet file." };
   }
 }
 
