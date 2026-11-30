@@ -83,16 +83,13 @@ import { questionTemplateCsv } from "@/lib/question-template";
 import type { ImportedQuestion } from "@/lib/assessment-import";
 import {
   emptySpreadsheetData,
+  gradeSpreadsheetAnswer,
+  parseSpreadsheetAnswer,
   type SpreadsheetConfig,
   type SpreadsheetData,
   type SpreadsheetExpectedCell,
 } from "@/lib/spreadsheet";
 import { SpreadsheetEditor } from "@/components/assessments/spreadsheet-editor";
-import {
-  emptySpreadsheetData,
-  gradeSpreadsheetAnswer,
-  parseSpreadsheetAnswer,
-} from "@/lib/spreadsheet";
 
 export type SubmissionRow = {
   id: string;
