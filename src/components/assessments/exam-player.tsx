@@ -371,7 +371,11 @@ export function ExamPlayer({
   const lowTime = remainingMs < 5 * 60_000;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 select-none">
+    <div
+      className={`mx-auto space-y-4 select-none ${
+        question?.type === "spreadsheet" ? "max-w-[96vw]" : "max-w-2xl"
+      }`}
+    >
       <div className="sticky top-0 z-20 -mx-1 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -461,6 +465,7 @@ export function ExamPlayer({
                 question.spreadsheetStarter ?? emptySpreadsheetData()
               )}
               starter={question.spreadsheetStarter ?? emptySpreadsheetData()}
+              fullScreen
               onChange={(next) => setAnswer(question.id, JSON.stringify(next))}
             />
           </div>

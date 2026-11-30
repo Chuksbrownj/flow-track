@@ -19,13 +19,17 @@ export function SpreadsheetEditor({
   starter,
   readOnly = false,
   allowUpload = false,
+  fullScreen = false,
 }: {
   value: SpreadsheetData;
   onChange?: (next: SpreadsheetData) => void;
   starter?: SpreadsheetData;
   readOnly?: boolean;
   allowUpload?: boolean;
+  fullScreen?: boolean;
 }) {
+  const displayRows = fullScreen ? Math.max(25, value.rows) : value.rows;
+  const displayCols = fullScreen ? Math.max(14, value.cols) : value.cols;
   const [selected, setSelected] = useState<string>("A1");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<string>("");
@@ -42,7 +46,11 @@ export function SpreadsheetEditor({
     } else {
       nextCells[ref] = raw;
     }
-    onChange({ ...value, cells: nextCells });
+    onChange({
+      rows: Math.max(value.rows, displayRows),
+      cols: Math.max(value.cols, displayCols),
+      cells: nextCells,
+    });
   }
 
   function startEditing(ref: string, initialValue?: string) {
@@ -62,8 +70,8 @@ export function SpreadsheetEditor({
       if (match) {
         const colIdx = match[1].charCodeAt(0) - 65;
         const rowIdx = Number(match[2]) - 1;
-        const nextRow = Math.max(0, Math.min(value.rows - 1, rowIdx + moveRow));
-        const nextCol = Math.max(0, Math.min(value.cols - 1, colIdx + moveCol));
+        const nextRow = Math.max(0, Math.min(displayRows - 1, rowIdx + moveRow));
+        const nextCol = Math.max(0, Math.min(displayCols - 1, colIdx + moveCol));
         setSelected(formatCellRef(nextRow, nextCol));
       }
     }
@@ -160,12 +168,16 @@ export function SpreadsheetEditor({
         ) : null}
       </div>
 
-      <div className="max-h-80 overflow-auto rounded-lg border bg-background">
+      <div
+        className={`overflow-auto rounded-lg border bg-background ${
+          fullScreen ? "h-[calc(100vh-19rem)] min-h-[480px]" : "max-h-80"
+        }`}
+      >
         <table className="w-full border-collapse text-xs">
           <thead className="sticky top-0 z-10 bg-muted">
             <tr>
               <th className="w-10 border-b border-r bg-muted px-2 py-1 text-center font-medium text-muted-foreground" />
-              {Array.from({ length: value.cols }, (_, c) => (
+              {Array.from({ length: displayCols }, (_, c) => (
                 <th
                   key={c}
                   className="min-w-24 border-b border-r px-2 py-1 text-center font-semibold text-muted-foreground last:border-r-0"
@@ -176,12 +188,12 @@ export function SpreadsheetEditor({
             </tr>
           </thead>
           <tbody>
-            {Array.from({ length: value.rows }, (_, r) => (
+            {Array.from({ length: displayRows }, (_, r) => (
               <tr key={r}>
                 <td className="sticky left-0 border-b border-r bg-muted/60 px-2 py-1 text-center font-medium text-muted-foreground tabular-nums">
                   {r + 1}
                 </td>
-                {Array.from({ length: value.cols }, (_, c) => {
+                {Array.from({ length: displayCols }, (_, c) => {
                   const ref = formatCellRef(r, c);
                   const isSelected = selected === ref;
                   const isEditing = editing === ref;
