@@ -116,7 +116,7 @@ export const examQuestions = pgTable("assessment_questions", {
   examId: uuid("exam_id")
     .notNull()
     .references(() => exams.id, { onDelete: "cascade" }),
-  
+  section: text("section"),
   type: text("type").notNull(),
   prompt: text("prompt").notNull(),
   options: text("options"),

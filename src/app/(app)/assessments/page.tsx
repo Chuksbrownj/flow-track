@@ -212,6 +212,7 @@ export default async function AssessmentsPage({
       questionCount: questionCountByExam.get(exam.id) ?? 0,
       questions: (questionsByExam.get(exam.id) ?? []).map((question) => ({
         id: question.id,
+        section: question.section ?? null,
         type: question.type as "objective" | "multiple" | "written",
         prompt: question.prompt,
         options: question.options ? (JSON.parse(question.options) as string[]) : null,

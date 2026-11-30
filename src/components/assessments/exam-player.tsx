@@ -402,6 +402,11 @@ export function ExamPlayer({
       </div>
 
       <div className="rounded-xl border bg-card p-5 shadow-sm">
+        {question?.section ? (
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary">
+            {question.section}
+          </p>
+        ) : null}
         <p className="text-sm font-medium leading-relaxed">
           {index + 1}. {question?.prompt}
           <span className="ml-1 text-xs text-muted-foreground">({question?.points} pt{question && question.points !== 1 ? "s" : ""})</span>

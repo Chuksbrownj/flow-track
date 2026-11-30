@@ -559,6 +559,7 @@ describe("parseQuestionFile — document structure is skipped", () => {
         correctOption: 1,
         correctOptions: null,
         points: 1,
+        section: "SECTION A: Multiple Choice Questions",
       },
       {
         type: "written",
@@ -567,6 +568,7 @@ describe("parseQuestionFile — document structure is skipped", () => {
         correctOption: null,
         correctOptions: null,
         points: 5,
+        section: "SECTION B — Theory",
       },
     ]);
   });
@@ -1284,6 +1286,7 @@ describe("parseQuestionFile — PDF", () => {
         correctOption: 3,
         correctOptions: null,
         points: 1,
+        section: "SECTION A: MICROSOFT EXCEL (Questions 1-4)",
       },
       {
         type: "objective",
@@ -1292,6 +1295,7 @@ describe("parseQuestionFile — PDF", () => {
         correctOption: 2,
         correctOptions: null,
         points: 1,
+        section: "SECTION A: MICROSOFT EXCEL (Questions 1-4)",
       },
       {
         type: "objective",
@@ -1300,6 +1304,7 @@ describe("parseQuestionFile — PDF", () => {
         correctOption: 0,
         correctOptions: null,
         points: 1,
+        section: "SECTION A: MICROSOFT EXCEL (Questions 1-4)",
       },
       {
         type: "objective",
@@ -1313,6 +1318,7 @@ describe("parseQuestionFile — PDF", () => {
         correctOption: 0,
         correctOptions: null,
         points: 1,
+        section: "SECTION A: MICROSOFT EXCEL (Questions 1-4)",
       },
     ]);
   });

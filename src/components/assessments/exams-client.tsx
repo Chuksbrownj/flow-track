@@ -99,6 +99,7 @@ export type SubmissionRow = {
 
 export type QuestionRow = {
   id: string;
+  section?: string | null;
   type: "objective" | "multiple" | "written";
   prompt: string;
   options: string[] | null;
@@ -452,6 +453,7 @@ export function ExamsClient({
                                   {question.prompt}
                                 </p>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
+                                  {question.section ? `${question.section} · ` : ""}
                                   {question.type === "written"
                                     ? "Written"
                                     : question.type === "multiple"
@@ -1026,6 +1028,7 @@ function SavedQuestionsPreviewDialog({
                     <span className="text-sm font-medium">
                       {index + 1}. {question.prompt}
                     </span>
+                    {question.section ? <Badge variant="outline">{question.section}</Badge> : null}
                     <Badge variant="secondary">{typeLabel(question.type)}</Badge>
                     <span className="text-xs text-muted-foreground">
                       {question.points} pt{question.points === 1 ? "" : "s"}
@@ -1220,7 +1223,9 @@ function PreviewQuestionsDialog({
       .filter(({ question }) => {
         if (typeFilter !== "all" && question.type !== typeFilter) return false;
         if (q === "") return true;
-        const haystack = [question.prompt, ...(question.options ?? [])].join(" ").toLowerCase();
+        const haystack = [question.section ?? "", question.prompt, ...(question.options ?? [])]
+          .join(" ")
+          .toLowerCase();
         return haystack.includes(q);
       });
   }, [questions, query, typeFilter]);
@@ -1392,6 +1397,7 @@ function PreviewQuestionsDialog({
                             <span className="text-sm font-medium">
                               {index + 1}. {question.prompt}
                             </span>
+                            {question.section ? <Badge variant="outline">{question.section}</Badge> : null}
                             <Badge variant="secondary">{typeLabel(question.type)}</Badge>
                             <span className="text-xs text-muted-foreground">{pointsLabel(question.points)}</span>
                           </div>
@@ -1465,6 +1471,7 @@ function InlineQuestionEditor({
   onCancel: () => void;
 }) {
   const [type, setType] = useState<"objective" | "multiple" | "written">(initial.type);
+  const [section, setSection] = useState(initial.section ?? "");
   const [prompt, setPrompt] = useState(initial.prompt);
   const [options, setOptions] = useState<string[]>(
     initial.options ? [...initial.options] : ["", "", "", ""]
@@ -1502,6 +1509,9 @@ function InlineQuestionEditor({
       return;
     }
 
+    const trimmedSection = section.trim();
+    const sectionFields = trimmedSection ? { section: trimmedSection } : {};
+
     if (type === "written") {
       onSave({
         type: "written",
@@ -1510,6 +1520,7 @@ function InlineQuestionEditor({
         correctOption: null,
         correctOptions: null,
         points: parsedPoints,
+        ...sectionFields,
       });
       return;
     }
@@ -1533,6 +1544,7 @@ function InlineQuestionEditor({
         correctOption: correctIndex,
         correctOptions: null,
         points: parsedPoints,
+        ...sectionFields,
       });
       return;
     }
@@ -1549,6 +1561,7 @@ function InlineQuestionEditor({
       correctOption: null,
       correctOptions: indices,
       points: parsedPoints,
+      ...sectionFields,
     });
   }
 
@@ -1564,6 +1577,15 @@ function InlineQuestionEditor({
             Save changes
           </Button>
         </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="preview-question-section">Section (optional)</Label>
+        <Input
+          id="preview-question-section"
+          value={section}
+          placeholder="e.g. SECTION A: MICROSOFT EXCEL"
+          onChange={(event) => setSection(event.target.value)}
+        />
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
         <div className="space-y-2">
@@ -1758,6 +1780,15 @@ function QuestionForm({
           </SelectContent>
         </Select>
         <input type="hidden" name="type" value={type} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="question-section">Section (optional)</Label>
+        <Input
+          id="question-section"
+          name="section"
+          placeholder="e.g. SECTION A: MICROSOFT EXCEL"
+          defaultValue={initial?.section ?? ""}
+        />
       </div>
       <div className="space-y-2">
         <Label htmlFor="question-prompt">Question</Label>

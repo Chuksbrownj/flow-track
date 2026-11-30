@@ -10,6 +10,7 @@ export type ImportedQuestion = {
   correctOption: number | null;
   correctOptions: number[] | null;
   points: number;
+  section?: string | null;
 };
 
 export type ImportResult = {
@@ -113,6 +114,7 @@ export async function parseQuestionFile(file: File): Promise<ImportResult> {
     const type = str(row.type).toLowerCase();
 
     const prompt = stripQuestionNumber(str(row.question));
+    const section = str(row.section);
     const pointsRaw = str(row.points);
 
     const points =
@@ -131,7 +133,15 @@ export async function parseQuestionFile(file: File): Promise<ImportResult> {
         errors.push(`${label}: written question is missing the question text.`);
         return;
       }
-      questions.push({ type: "written", prompt, options: null, correctOption: null, correctOptions: null, points });
+      questions.push({
+        type: "written",
+        prompt,
+        options: null,
+        correctOption: null,
+        correctOptions: null,
+        points,
+        ...(section ? { section } : {}),
+      });
       return;
     }
 
@@ -198,6 +208,7 @@ export async function parseQuestionFile(file: File): Promise<ImportResult> {
       correctOption,
       correctOptions,
       points,
+      ...(section ? { section } : {}),
     });
   });
 
@@ -362,10 +373,12 @@ export function parseQuestionText(text: string): ImportResult {
     points: number;
     questionNumber: number | null;
     keyLetters: string[] | null;
+    section: string | null;
   };
 
   const parsed: ParsedQuestion[] = [];
   const errors: string[] = [];
+  let currentSection: string | null = null;
 
   blocks.forEach((block, blockIndex) => {
     let optionLines: { letter: string; text: string }[] = [];
@@ -375,6 +388,10 @@ export function parseQuestionText(text: string): ImportResult {
     let points: number | null = null;
 
     block.lines.forEach((line, lineIndex) => {
+      const cleanHeader = withoutNumber(line);
+      if (isHeaderLine(cleanHeader) && /^(?:section|part)\b/i.test(cleanHeader)) {
+        currentSection = cleanHeader;
+      }
       const answerMatch = ANSWER_LINE.exec(line);
       if (answerMatch) {
         correct = answerMatch[1].toUpperCase();
@@ -463,6 +480,7 @@ export function parseQuestionText(text: string): ImportResult {
       points: resolvedPoints,
       questionNumber: numberMatch ? Number(numberMatch[1]) : null,
       keyLetters: null,
+      section: currentSection,
     });
   });
 
@@ -501,6 +519,7 @@ export function parseQuestionText(text: string): ImportResult {
 
   const questions: ImportedQuestion[] = [];
   for (const question of parsed) {
+    const sectionFields = question.section ? { section: question.section } : {};
     if (question.optionLines.length === 0) {
       questions.push({
         type: "written",
@@ -509,6 +528,7 @@ export function parseQuestionText(text: string): ImportResult {
         correctOption: null,
         correctOptions: null,
         points: question.points,
+        ...sectionFields,
       });
       continue;
     }
@@ -533,6 +553,7 @@ export function parseQuestionText(text: string): ImportResult {
             correctOption: null,
             correctOptions: [...new Set(indices)].sort(),
             points: question.points,
+            ...sectionFields,
           }
         : {
             type: "objective",
@@ -541,6 +562,7 @@ export function parseQuestionText(text: string): ImportResult {
             correctOption: indices[0],
             correctOptions: null,
             points: question.points,
+            ...sectionFields,
           }
     );
   }
@@ -774,9 +796,19 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
     if (typeof points !== "number" || !Number.isInteger(points) || points < 1 || points > 100) {
       return { ok: false, error: `${label}: points must be a whole number between 1 and 100.` };
     }
+    const section = typeof row.section === "string" ? row.section.trim() || null : null;
+    const sectionFields = section ? { section } : {};
 
     if (type === "written") {
-      questions.push({ type, prompt, options: null, correctOption: null, correctOptions: null, points });
+      questions.push({
+        type,
+        prompt,
+        options: null,
+        correctOption: null,
+        correctOptions: null,
+        points,
+        ...sectionFields,
+      });
       continue;
     }
 
@@ -797,7 +829,15 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
       ) {
         return { ok: false, error: `${label}: the correct option must be one of the listed options.` };
       }
-      questions.push({ type, prompt, options, correctOption, correctOptions: null, points });
+      questions.push({
+        type,
+        prompt,
+        options,
+        correctOption,
+        correctOptions: null,
+        points,
+        ...sectionFields,
+      });
     } else {
       const correctOptions = row.correctOptions;
 
@@ -818,6 +858,7 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
         correctOption: null,
         correctOptions: [...new Set(correctOptions)].sort((a, b) => a - b),
         points,
+        ...sectionFields,
       });
     }
   }

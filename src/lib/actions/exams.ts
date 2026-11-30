@@ -32,6 +32,7 @@ import type { UserRole } from "@/types/user-role";
 
 export type PlayerQuestion = {
   id: string;
+  section?: string | null;
   type: "objective" | "multiple" | "written";
   prompt: string;
   options: string[] | null;
@@ -196,6 +197,7 @@ export async function importQuestions(
       .values(
         parsed.map((question, index) => ({
           examId,
+          section: question.section ?? null,
           type: question.type,
           prompt: question.prompt,
           options: question.options ? JSON.stringify(question.options) : null,
@@ -216,6 +218,7 @@ export async function importQuestions(
 }
 
 export type QuestionInput = {
+  section: string | null;
   type: "objective" | "multiple" | "written";
   prompt: string;
   options: string[] | null;
@@ -227,6 +230,7 @@ export type QuestionInput = {
 function parseQuestionForm(
   formData: FormData
 ): { ok: true; input: QuestionInput } | { ok: false; error: string } {
+  const section = value(formData, "section") || null;
   const type = value(formData, "type") as "objective" | "multiple" | "written";
   const prompt = value(formData, "prompt");
   const pointsRaw = value(formData, "points");
@@ -267,7 +271,7 @@ function parseQuestionForm(
     }
   }
 
-  return { ok: true, input: { type, prompt, options, correctOption, correctOptions, points } };
+  return { ok: true, input: { section, type, prompt, options, correctOption, correctOptions, points } };
 }
 
 export async function addExamQuestion(
@@ -292,6 +296,7 @@ export async function addExamQuestion(
   try {
     await db().insert(examQuestions).values({
       examId,
+      section: input.section,
       type: input.type,
       prompt: input.prompt,
       options: input.options ? JSON.stringify(input.options) : null,
@@ -333,6 +338,7 @@ export async function updateExamQuestion(
     await db()
       .update(examQuestions)
       .set({
+        section: input.section,
         type: input.type,
         prompt: input.prompt,
         options: input.options ? JSON.stringify(input.options) : null,
@@ -631,6 +637,7 @@ async function loadSession(exam: (typeof exams.$inferSelect), traineeId: string)
 
   const questions: PlayerQuestion[] = questionRows.map((question) => ({
     id: question.id,
+    section: question.section ?? null,
     type: question.type as PlayerQuestion["type"],
     prompt: question.prompt,
     options: question.options ? (JSON.parse(question.options) as string[]) : null,
