@@ -131,6 +131,7 @@ export default function UniverSheet({
     if (!host) return;
 
     const container = document.createElement("div");
+    container.style.position = "relative";
     container.style.width = "100%";
     container.style.height = "100%";
     host.append(container);
@@ -195,6 +196,7 @@ export default function UniverSheet({
   return (
     <div
       ref={hostRef}
+      data-univer-host=""
       className={`w-full overflow-hidden rounded-lg border border-slate-300 bg-white ${
         fullScreen ? "h-[calc(100vh-16rem)] min-h-[540px]" : "h-[420px]"
       }`}
