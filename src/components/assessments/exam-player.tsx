@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { SpreadsheetEditor } from "@/components/assessments/spreadsheet-editor";
+import { emptySpreadsheetData, parseSpreadsheetAnswer } from "@/lib/spreadsheet";
 import {
   getExamOpenStatus,
   recordViolation,
@@ -450,6 +452,17 @@ export function ExamPlayer({
                 Select all answers that apply.
               </p>
             ) : null}
+          </div>
+        ) : question?.type === "spreadsheet" ? (
+          <div className="mt-4">
+            <SpreadsheetEditor
+              value={parseSpreadsheetAnswer(
+                answers[question.id],
+                question.spreadsheetStarter ?? emptySpreadsheetData()
+              )}
+              starter={question.spreadsheetStarter ?? emptySpreadsheetData()}
+              onChange={(next) => setAnswer(question.id, JSON.stringify(next))}
+            />
           </div>
         ) : (
           <Textarea

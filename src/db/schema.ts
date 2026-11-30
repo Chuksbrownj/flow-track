@@ -124,6 +124,7 @@ export const examQuestions = pgTable("assessment_questions", {
   correctOption: integer("correct_option"),
   
   correctOptions: text("correct_options"),
+  spreadsheetData: text("spreadsheet_data"),
   points: integer("points").notNull().default(1),
   order: integer("order").notNull().default(0),
   

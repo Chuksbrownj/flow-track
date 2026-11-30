@@ -81,6 +81,13 @@ import {
 } from "@/lib/actions/exams";
 import { questionTemplateCsv } from "@/lib/question-template";
 import type { ImportedQuestion } from "@/lib/assessment-import";
+import {
+  emptySpreadsheetData,
+  type SpreadsheetConfig,
+  type SpreadsheetData,
+  type SpreadsheetExpectedCell,
+} from "@/lib/spreadsheet";
+import { SpreadsheetEditor } from "@/components/assessments/spreadsheet-editor";
 
 export type SubmissionRow = {
   id: string;
@@ -100,11 +107,12 @@ export type SubmissionRow = {
 export type QuestionRow = {
   id: string;
   section?: string | null;
-  type: "objective" | "multiple" | "written";
+  type: "objective" | "multiple" | "written" | "spreadsheet";
   prompt: string;
   options: string[] | null;
   correctOption: number | null;
   correctOptions: number[] | null;
+  spreadsheetData?: SpreadsheetConfig | null;
   points: number;
 };
 
@@ -463,7 +471,9 @@ export function ExamsClient({
                                         ? "Written"
                                         : question.type === "multiple"
                                           ? "Multiple answer"
-                                          : "Objective"}
+                                          : question.type === "spreadsheet"
+                                            ? "Spreadsheet (Excel)"
+                                            : "Objective"}
                                       {" · "}
                                       {question.points} pt{question.points === 1 ? "" : "s"}
                                     </p>
@@ -700,7 +710,7 @@ export function ExamsClient({
         open={addQuestionTarget !== null}
         onOpenChange={(open) => !open && setAddQuestionTarget(null)}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           {addQuestionTarget ? (
             <QuestionForm
               key={addQuestionTarget.id}
@@ -730,7 +740,7 @@ export function ExamsClient({
         open={editQuestionTarget !== null}
         onOpenChange={(open) => !open && setEditQuestionTarget(null)}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           {editQuestionTarget ? (
             <QuestionForm
               key={editQuestionTarget.question.id}
@@ -1004,7 +1014,13 @@ function SavedQuestionsPreviewDialog({
 
   const canEdit = exam.status === "draft";
   const typeLabel = (type: QuestionRow["type"]) =>
-    type === "written" ? "Written" : type === "multiple" ? "Multiple answer" : "Objective";
+    type === "written"
+      ? "Written"
+      : type === "multiple"
+        ? "Multiple answer"
+        : type === "spreadsheet"
+          ? "Spreadsheet (Excel)"
+          : "Objective";
 
   return (
     <div className="space-y-4">
@@ -1058,6 +1074,13 @@ function SavedQuestionsPreviewDialog({
                         </li>
                       ))}
                     </ul>
+                  ) : question.type === "spreadsheet" ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Interactive Excel spreadsheet
+                      {question.spreadsheetData?.expectedCells?.length
+                        ? ` · ${question.spreadsheetData.expectedCells.length} auto-graded cell(s)`
+                        : " · graded manually"}
+                    </p>
                   ) : (
                     <p className="mt-1 text-xs text-muted-foreground">Theory answer — graded manually.</p>
                   )}
@@ -1753,8 +1776,14 @@ function QuestionForm({
   onSubmit: (formData: FormData) => void;
 }) {
   const isEdit = initial !== null;
-  const [type, setType] = useState<"objective" | "multiple" | "written">(
+  const [type, setType] = useState<"objective" | "multiple" | "written" | "spreadsheet">(
     initial?.type ?? "objective"
+  );
+  const [sheetStarter, setSheetStarter] = useState<SpreadsheetData>(
+    () => initial?.spreadsheetData?.starter ?? emptySpreadsheetData()
+  );
+  const [expectedCells, setExpectedCells] = useState<SpreadsheetExpectedCell[]>(
+    () => initial?.spreadsheetData?.expectedCells ?? []
   );
   const [correct, setCorrect] = useState(
     initial?.correctOption !== null && initial?.correctOption !== undefined
@@ -1796,7 +1825,9 @@ function QuestionForm({
         <Label>Type</Label>
         <Select
           value={type}
-          onValueChange={(value) => setType(value as "objective" | "multiple" | "written")}
+          onValueChange={(value) =>
+            setType(value as "objective" | "multiple" | "written" | "spreadsheet")
+          }
         >
           <SelectTrigger className="w-full">
             <SelectValue />
@@ -1805,6 +1836,7 @@ function QuestionForm({
             <SelectItem value="objective">Multiple choice (one answer)</SelectItem>
             <SelectItem value="multiple">Multiple choice (several answers)</SelectItem>
             <SelectItem value="written">Written</SelectItem>
+            <SelectItem value="spreadsheet">Spreadsheet (Excel)</SelectItem>
           </SelectContent>
         </Select>
         <input type="hidden" name="type" value={type} />
@@ -1843,6 +1875,92 @@ function QuestionForm({
               />
             </div>
           ))}
+        </div>
+      ) : type === "spreadsheet" ? (
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label>Starter workbook (optional — upload .xlsx/.csv or type cells)</Label>
+            <SpreadsheetEditor
+              value={sheetStarter}
+              onChange={setSheetStarter}
+              allowUpload
+            />
+          </div>
+          <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-medium">Auto-grade target cells (optional)</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Specify expected cell values (e.g. D2 = 150 or E2 = Pass). Leave empty for manual grading.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() =>
+                  setExpectedCells((prev) => [...prev, { cell: "", expected: "" }])
+                }
+              >
+                <Plus className="h-3 w-3" />
+                Add check
+              </Button>
+            </div>
+            {expectedCells.map((item, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <Input
+                  value={item.cell}
+                  placeholder="Cell (e.g. E2)"
+                  className="h-8 w-28 font-mono text-xs uppercase"
+                  onChange={(event) =>
+                    setExpectedCells((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, cell: event.target.value.toUpperCase() } : row
+                      )
+                    )
+                  }
+                />
+                <Input
+                  value={item.expected}
+                  placeholder="Expected result (e.g. Pass or 150)"
+                  className="h-8 flex-1 text-xs"
+                  onChange={(event) =>
+                    setExpectedCells((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, expected: event.target.value } : row
+                      )
+                    )
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  onClick={() =>
+                    setExpectedCells((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <input
+            type="hidden"
+            name="spreadsheetData"
+            value={JSON.stringify({
+              starter: sheetStarter,
+              ...(expectedCells.some((c) => c.cell.trim() && c.expected.trim())
+                ? {
+                    expectedCells: expectedCells.filter(
+                      (c) => c.cell.trim() && c.expected.trim()
+                    ),
+                  }
+                : {}),
+            })}
+          />
         </div>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">

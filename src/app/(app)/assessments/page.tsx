@@ -15,6 +15,7 @@ import { TraineeExams, type TraineeExamRow } from "@/components/assessments/trai
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { weekKey } from "@/lib/date";
+import { parseSpreadsheetConfig } from "@/lib/spreadsheet";
 import { listCourses } from "@/lib/courses";
 import { GraduationCap } from "lucide-react";
 
@@ -213,12 +214,15 @@ export default async function AssessmentsPage({
       questions: (questionsByExam.get(exam.id) ?? []).map((question) => ({
         id: question.id,
         section: question.section ?? null,
-        type: question.type as "objective" | "multiple" | "written",
+        type: question.type as "objective" | "multiple" | "written" | "spreadsheet",
         prompt: question.prompt,
         options: question.options ? (JSON.parse(question.options) as string[]) : null,
         correctOption: question.correctOption,
         correctOptions: question.correctOptions
           ? (JSON.parse(question.correctOptions) as number[])
+          : null,
+        spreadsheetData: question.spreadsheetData
+          ? parseSpreadsheetConfig(question.spreadsheetData)
           : null,
         points: question.points,
       })),

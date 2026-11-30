@@ -27,15 +27,22 @@ import { isUuid } from "@/lib/validation";
 import { recordAudit } from "@/lib/audit";
 import { suggestWrittenGradesInBackground } from "@/lib/llm-grading";
 import { sendExamAvailableEmail } from "@/lib/email";
+import {
+  emptySpreadsheetData,
+  gradeSpreadsheetAnswer,
+  parseSpreadsheetConfig,
+  type SpreadsheetData,
+} from "@/lib/spreadsheet";
 import { value, type ActionResult } from "@/lib/actions/utils";
 import type { UserRole } from "@/types/user-role";
 
 export type PlayerQuestion = {
   id: string;
   section?: string | null;
-  type: "objective" | "multiple" | "written";
+  type: "objective" | "multiple" | "written" | "spreadsheet";
   prompt: string;
   options: string[] | null;
+  spreadsheetStarter?: SpreadsheetData | null;
   points: number;
 };
 
@@ -219,11 +226,12 @@ export async function importQuestions(
 
 export type QuestionInput = {
   section: string | null;
-  type: "objective" | "multiple" | "written";
+  type: "objective" | "multiple" | "written" | "spreadsheet";
   prompt: string;
   options: string[] | null;
   correctOption: number | null;
   correctOptions: number[] | null;
+  spreadsheetData: string | null;
   points: number;
 };
 
@@ -231,11 +239,11 @@ function parseQuestionForm(
   formData: FormData
 ): { ok: true; input: QuestionInput } | { ok: false; error: string } {
   const section = value(formData, "section") || null;
-  const type = value(formData, "type") as "objective" | "multiple" | "written";
+  const type = value(formData, "type") as "objective" | "multiple" | "written" | "spreadsheet";
   const prompt = value(formData, "prompt");
   const pointsRaw = value(formData, "points");
 
-  if (type !== "objective" && type !== "multiple" && type !== "written") {
+  if (type !== "objective" && type !== "multiple" && type !== "written" && type !== "spreadsheet") {
     return { ok: false, error: "Please choose a question type." };
   }
   if (prompt.length < 3) {
@@ -271,7 +279,22 @@ function parseQuestionForm(
     }
   }
 
-  return { ok: true, input: { section, type, prompt, options, correctOption, correctOptions, points } };
+  let spreadsheetData: string | null = null;
+  if (type === "spreadsheet") {
+    const rawSpreadsheet = value(formData, "spreadsheetData");
+    const parsedConfig = rawSpreadsheet
+      ? parseSpreadsheetConfig(rawSpreadsheet)
+      : { starter: emptySpreadsheetData() };
+    if (!parsedConfig) {
+      return { ok: false, error: "Invalid spreadsheet configuration." };
+    }
+    spreadsheetData = JSON.stringify(parsedConfig);
+  }
+
+  return {
+    ok: true,
+    input: { section, type, prompt, options, correctOption, correctOptions, spreadsheetData, points },
+  };
 }
 
 export async function addExamQuestion(
@@ -302,6 +325,7 @@ export async function addExamQuestion(
       options: input.options ? JSON.stringify(input.options) : null,
       correctOption: input.correctOption,
       correctOptions: input.correctOptions ? JSON.stringify(input.correctOptions) : null,
+      spreadsheetData: input.spreadsheetData,
       points: input.points,
       order,
     });
@@ -344,6 +368,7 @@ export async function updateExamQuestion(
         options: input.options ? JSON.stringify(input.options) : null,
         correctOption: input.correctOption,
         correctOptions: input.correctOptions ? JSON.stringify(input.correctOptions) : null,
+        spreadsheetData: input.spreadsheetData,
         points: input.points,
       })
       .where(eq(examQuestions.id, questionId));
@@ -635,14 +660,19 @@ async function loadSession(exam: (typeof exams.$inferSelect), traineeId: string)
 
   const questionRows = await loadQuestions(exam.id);
 
-  const questions: PlayerQuestion[] = questionRows.map((question) => ({
-    id: question.id,
-    section: question.section ?? null,
-    type: question.type as PlayerQuestion["type"],
-    prompt: question.prompt,
-    options: question.options ? (JSON.parse(question.options) as string[]) : null,
-    points: question.points,
-  }));
+  const questions: PlayerQuestion[] = questionRows.map((question) => {
+    const spreadsheetConfig =
+      question.type === "spreadsheet" ? parseSpreadsheetConfig(question.spreadsheetData) : null;
+    return {
+      id: question.id,
+      section: question.section ?? null,
+      type: question.type as PlayerQuestion["type"],
+      prompt: question.prompt,
+      options: question.options ? (JSON.parse(question.options) as string[]) : null,
+      ...(spreadsheetConfig ? { spreadsheetStarter: spreadsheetConfig.starter } : {}),
+      points: question.points,
+    };
+  });
 
   const base = {
     examId: exam.id,
@@ -850,10 +880,21 @@ export async function recordViolation(examId: string): Promise<ActionResult & { 
 }
 
 function autoGradeQuestion(
-  question: { type: string; correctOption: number | null; correctOptions: string | null; points: number },
+  question: {
+    type: string;
+    correctOption: number | null;
+    correctOptions: string | null;
+    spreadsheetData?: string | null;
+    points: number;
+  },
   answer: string | undefined
 ): number {
   if (answer === undefined) return 0;
+  if (question.type === "spreadsheet") {
+    const config = parseSpreadsheetConfig(question.spreadsheetData);
+    if (!config) return 0;
+    return gradeSpreadsheetAnswer(config, answer, question.points) ?? 0;
+  }
   if (question.type === "objective") {
     return String(answer) === String(question.correctOption) ? question.points : 0;
   }
@@ -973,9 +1014,14 @@ export async function submitExam(examId: string): Promise<ActionResult & { resul
     autoScore += autoGradeQuestion(question, answers[question.id]);
   }
 
-  const hasAutoGradable = questionRows.some(
-    (question) => question.type === "objective" || question.type === "multiple"
-  );
+  const hasAutoGradable = questionRows.some((question) => {
+    if (question.type === "objective" || question.type === "multiple") return true;
+    if (question.type === "spreadsheet") {
+      const cfg = parseSpreadsheetConfig(question.spreadsheetData);
+      return Boolean(cfg?.expectedCells && cfg.expectedCells.length > 0);
+    }
+    return false;
+  });
   const percent = hasAutoGradable ? percentOf(autoScore, submission.totalPoints) : null;
 
   const writtenQuestions = questionRows.filter((question) => question.type === "written");
