@@ -193,6 +193,7 @@ export default async function AssessmentsPage({
           totalPoints: submission.totalPoints,
           fullscreenViolations: submission.fullscreenViolations,
           submittedAt: submission.submittedAt?.toISOString() ?? null,
+          answers,
           writtenQuestions: written,
           llmGrades: submission.llmGrades
             ? (JSON.parse(submission.llmGrades) as Record<string, number>)

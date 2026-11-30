@@ -88,6 +88,11 @@ import {
   type SpreadsheetExpectedCell,
 } from "@/lib/spreadsheet";
 import { SpreadsheetEditor } from "@/components/assessments/spreadsheet-editor";
+import {
+  emptySpreadsheetData,
+  gradeSpreadsheetAnswer,
+  parseSpreadsheetAnswer,
+} from "@/lib/spreadsheet";
 
 export type SubmissionRow = {
   id: string;
@@ -99,6 +104,7 @@ export type SubmissionRow = {
   totalPoints: number;
   fullscreenViolations: number;
   submittedAt: string | null;
+  answers: Record<string, string>;
   writtenQuestions: { id: string; prompt: string; points: number; answer: string }[];
   
   llmGrades: Record<string, number> | null;
@@ -162,6 +168,7 @@ export function ExamsClient({
   const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedSubmissionId, setExpandedSubmissionId] = useState<string | null>(null);
   const [openTarget, setOpenTarget] = useState<ExamListItem | null>(null);
   const [editTarget, setEditTarget] = useState<ExamListItem | null>(null);
   const [gradeTarget, setGradeTarget] = useState<{ submission: SubmissionRow; exam: ExamListItem } | null>(null);
@@ -443,152 +450,262 @@ export function ExamsClient({
                   </div>
                 </CardHeader>
                 {expanded ? (
-                  <CardContent className="space-y-5">
-                    {exam.questions.length > 0 ? (
-                      <div>
-                        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                          Questions ({exam.questions.length})
-                        </p>
-                        <ul className="divide-y rounded-lg border">
-                          {exam.questions.map((question, qIndex) => {
-                            const prevSection = qIndex > 0 ? exam.questions[qIndex - 1].section : null;
-                            const showSection = Boolean(question.section && question.section !== prevSection);
-                            return (
-                              <Fragment key={question.id}>
-                                {showSection ? (
-                                  <li className="bg-muted/40 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                    {question.section}
-                                  </li>
-                                ) : null}
-                                <li className="flex items-start justify-between gap-3 px-3 py-2">
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm">
-                                      <span className="text-muted-foreground">{qIndex + 1}.</span>{" "}
-                                      {question.prompt}
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                      {question.type === "written"
-                                        ? "Written"
-                                        : question.type === "multiple"
-                                          ? "Multiple answer"
-                                          : question.type === "spreadsheet"
-                                            ? "Spreadsheet (Excel)"
-                                            : "Objective"}
-                                      {" · "}
-                                      {question.points} pt{question.points === 1 ? "" : "s"}
-                                    </p>
-                                  </div>
-                                  <div className="flex shrink-0 items-center gap-1">
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-7 w-7 text-muted-foreground"
-                                      title="Edit question"
-                                      onClick={() =>
-                                        exam.submissions.length > 0
-                                          ? setConfirmEditTarget({ exam, question })
-                                          : setEditQuestionTarget({ exam, question })
-                                      }
-                                    >
-                                      <Pencil className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-7 w-7 shrink-0 text-destructive"
-                                      title="Delete question"
-                                      onClick={() => setDeleteQuestionTarget({ exam, question })}
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </div>
-                                </li>
-                              </Fragment>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ) : null}
+                  <CardContent className="space-y-4">
                     <div>
                       <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Submissions ({exam.submissions.length})
+                        Trainees ({exam.submissions.length})
                       </p>
-                    {exam.submissions.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No submissions yet.</p>
-                    ) : (
-                      <ul className="divide-y">
-                        {exam.submissions.map((submission) => {
-                          const hasWritten = submission.writtenQuestions.length > 0;
-                          const canGrade = submission.status === "submitted" && hasWritten;
-                          const canOverride = submission.status === "submitted" && exam.status === "open";
-                          const pct = percent(submission.autoScore, submission.writtenScore, submission.totalPoints);
-                          return (
-                            <li key={submission.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-medium">{submission.traineeName}</p>
-                                <p className="text-xs text-muted-foreground">
-                                  {submission.registrationNumber ?? "—"} · submitted{" "}
-                                  {submission.submittedAt
-                                    ? new Date(submission.submittedAt).toLocaleString("en-GB")
-                                    : "—"}
-                                  {submission.fullscreenViolations > 0
-                                    ? ` · ${submission.fullscreenViolations} window switch${submission.fullscreenViolations === 1 ? "" : "es"}`
-                                    : ""}
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <StatusBadge status={submission.status} />
-                                {pct !== null ? (
-                                  <Badge variant={pct >= 50 ? "default" : "destructive"}>{pct}%</Badge>
-                                ) : null}
-                                {canGrade ? (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="gap-1.5"
-                                    onClick={() => setGradeTarget({ submission, exam })}
+                      {exam.submissions.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">No submissions yet.</p>
+                      ) : (
+                        <ul className="divide-y rounded-lg border">
+                          {exam.submissions.map((submission) => {
+                            const hasWritten = submission.writtenQuestions.length > 0;
+                            const canGrade = submission.status === "submitted" && hasWritten;
+                            const canOverride = submission.status === "submitted" && exam.status === "open";
+                            const pct = percent(submission.autoScore, submission.writtenScore, submission.totalPoints);
+                            const isSubExpanded = expandedSubmissionId === submission.id;
+                            return (
+                              <li key={submission.id} className="px-3 py-3">
+                                <div
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() =>
+                                    setExpandedSubmissionId(isSubExpanded ? null : submission.id)
+                                  }
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter" || event.key === " ") {
+                                      event.preventDefault();
+                                      setExpandedSubmissionId(isSubExpanded ? null : submission.id);
+                                    }
+                                  }}
+                                  className="flex cursor-pointer flex-wrap items-center justify-between gap-3"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    {isSubExpanded ? (
+                                      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    ) : (
+                                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    )}
+                                    <div className="min-w-0">
+                                      <p className="truncate text-sm font-medium">{submission.traineeName}</p>
+                                      <p className="text-xs text-muted-foreground">
+                                        {submission.registrationNumber ?? "—"} · submitted{" "}
+                                        {submission.submittedAt
+                                          ? new Date(submission.submittedAt).toLocaleString("en-GB")
+                                          : "—"}
+                                        {submission.fullscreenViolations > 0
+                                          ? ` · ${submission.fullscreenViolations} window switch${submission.fullscreenViolations === 1 ? "" : "es"}`
+                                          : ""}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div
+                                    className="flex items-center gap-2"
+                                    onClick={(event) => event.stopPropagation()}
                                   >
-                                    <Pencil className="h-4 w-4" />
-                                    Grade written
-                                  </Button>
-                                ) : null}
-                                {canOverride ? (
-                                  <AlertDialog>
-                                    <AlertDialogTrigger asChild>
+                                    <StatusBadge status={submission.status} />
+                                    {pct !== null ? (
+                                      <Badge variant={pct >= 50 ? "default" : "destructive"}>{pct}%</Badge>
+                                    ) : null}
+                                    {canGrade ? (
                                       <Button
                                         variant="outline"
                                         size="sm"
-                                        className="gap-1.5 text-primary"
-                                        title="Reopen the exam for this trainee"
+                                        className="gap-1.5"
+                                        onClick={() => setGradeTarget({ submission, exam })}
                                       >
-                                        <KeyRound className="h-4 w-4" />
-                                        Reopen
+                                        <Pencil className="h-4 w-4" />
+                                        Grade written
                                       </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                      <AlertDialogHeader>
-                                        <AlertDialogTitle>Reopen this exam for the trainee?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                          The trainee will continue from where they left off, with their answers
-                                          intact and the window-switch counter reset. This is only allowed while
-                                          the exam is still open.
-                                        </AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => run(submission.id, () => overrideSubmission(submission.id))}>
-                                          Reopen exam
-                                        </AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                  </AlertDialog>
+                                    ) : null}
+                                    {canOverride ? (
+                                      <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                          <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-1.5 text-primary"
+                                            title="Reopen the exam for this trainee"
+                                          >
+                                            <KeyRound className="h-4 w-4" />
+                                            Reopen
+                                          </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                          <AlertDialogHeader>
+                                            <AlertDialogTitle>Reopen this exam for the trainee?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                              The trainee will continue from where they left off, with their answers
+                                              intact and the window-switch counter reset. This is only allowed while
+                                              the exam is still open.
+                                            </AlertDialogDescription>
+                                          </AlertDialogHeader>
+                                          <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => run(submission.id, () => overrideSubmission(submission.id))}>
+                                              Reopen exam
+                                            </AlertDialogAction>
+                                          </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                      </AlertDialog>
+                                    ) : null}
+                                  </div>
+                                </div>
+
+                                {isSubExpanded ? (
+                                  <div className="mt-3 space-y-2 border-t pt-3">
+                                    {exam.questions.map((question, qIndex) => {
+                                      const prevSection =
+                                        qIndex > 0 ? exam.questions[qIndex - 1].section : null;
+                                      const showSection = Boolean(
+                                        question.section && question.section !== prevSection
+                                      );
+                                      const rawAns = submission.answers[question.id];
+
+                                      let statusBadge: React.ReactNode = null;
+                                      let answerBody: React.ReactNode = null;
+
+                                      if (question.type === "objective" && question.options) {
+                                        const chosenIdx =
+                                          rawAns !== undefined && rawAns !== "" ? Number(rawAns) : null;
+                                        const isCorrect =
+                                          chosenIdx !== null && chosenIdx === question.correctOption;
+                                        statusBadge =
+                                          chosenIdx === null ? (
+                                            <Badge variant="outline">Unanswered</Badge>
+                                          ) : isCorrect ? (
+                                            <Badge variant="default">Correct</Badge>
+                                          ) : (
+                                            <Badge variant="destructive">Wrong</Badge>
+                                          );
+                                        const chosenText =
+                                          chosenIdx !== null && question.options[chosenIdx] !== undefined
+                                            ? `${String.fromCharCode(65 + chosenIdx)}. ${question.options[chosenIdx]}`
+                                            : "No answer selected";
+                                        const correctText =
+                                          question.correctOption !== null &&
+                                          question.options[question.correctOption] !== undefined
+                                            ? `${String.fromCharCode(65 + question.correctOption)}. ${question.options[question.correctOption]}`
+                                            : null;
+                                        answerBody = (
+                                          <div className="mt-1 space-y-0.5 text-xs">
+                                            <p className={isCorrect ? "text-foreground" : "text-destructive"}>
+                                              Chosen: {chosenText}
+                                            </p>
+                                            {!isCorrect && correctText ? (
+                                              <p className="text-muted-foreground">
+                                                Correct answer: {correctText}
+                                              </p>
+                                            ) : null}
+                                          </div>
+                                        );
+                                      } else if (question.type === "multiple" && question.options) {
+                                        let chosen: number[] = [];
+                                        try {
+                                          chosen = rawAns ? (JSON.parse(rawAns) as number[]) : [];
+                                        } catch {
+                                          chosen = [];
+                                        }
+                                        const correct = question.correctOptions ?? [];
+                                        const isCorrect =
+                                          chosen.length > 0 &&
+                                          chosen.length === correct.length &&
+                                          [...chosen]
+                                            .sort()
+                                            .every((v, i) => v === [...correct].sort()[i]);
+                                        statusBadge =
+                                          chosen.length === 0 ? (
+                                            <Badge variant="outline">Unanswered</Badge>
+                                          ) : isCorrect ? (
+                                            <Badge variant="default">Correct</Badge>
+                                          ) : (
+                                            <Badge variant="destructive">Wrong</Badge>
+                                          );
+                                        const formatList = (idxs: number[]) =>
+                                          idxs
+                                            .map((i) =>
+                                              question.options?.[i] !== undefined
+                                                ? `${String.fromCharCode(65 + i)}. ${question.options[i]}`
+                                                : null
+                                            )
+                                            .filter(Boolean)
+                                            .join(", ");
+                                        answerBody = (
+                                          <div className="mt-1 space-y-0.5 text-xs">
+                                            <p className={isCorrect ? "text-foreground" : "text-destructive"}>
+                                              Chosen: {chosen.length > 0 ? formatList(chosen) : "No answer selected"}
+                                            </p>
+                                            {!isCorrect && correct.length > 0 ? (
+                                              <p className="text-muted-foreground">
+                                                Correct answer: {formatList(correct)}
+                                              </p>
+                                            ) : null}
+                                          </div>
+                                        );
+                                      } else if (question.type === "spreadsheet") {
+                                        const starter =
+                                          question.spreadsheetData?.starter ?? emptySpreadsheetData();
+                                        const sheetVal = parseSpreadsheetAnswer(rawAns, starter);
+                                        const earned = question.spreadsheetData
+                                          ? gradeSpreadsheetAnswer(
+                                              question.spreadsheetData,
+                                              rawAns,
+                                              question.points
+                                            )
+                                          : null;
+                                        statusBadge =
+                                          earned === null ? (
+                                            <Badge variant="secondary">Spreadsheet</Badge>
+                                          ) : earned === question.points ? (
+                                            <Badge variant="default">
+                                              Correct ({earned}/{question.points} pts)
+                                            </Badge>
+                                          ) : (
+                                            <Badge variant="destructive">
+                                              {earned}/{question.points} pts
+                                            </Badge>
+                                          );
+                                        answerBody = (
+                                          <div className="mt-2">
+                                            <SpreadsheetEditor value={sheetVal} readOnly />
+                                          </div>
+                                        );
+                                      } else {
+                                        statusBadge = <Badge variant="secondary">Written</Badge>;
+                                        answerBody = (
+                                          <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
+                                            {rawAns?.trim() ? rawAns : "No answer written."}
+                                          </p>
+                                        );
+                                      }
+
+                                      return (
+                                        <Fragment key={question.id}>
+                                          {showSection ? (
+                                            <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                              {question.section}
+                                            </p>
+                                          ) : null}
+                                          <div className="rounded-md border bg-muted/20 p-2.5">
+                                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                              <p className="text-xs font-medium">
+                                                {qIndex + 1}. {question.prompt}
+                                              </p>
+                                              {statusBadge}
+                                            </div>
+                                            {answerBody}
+                                          </div>
+                                        </Fragment>
+                                      );
+                                    })}
+                                  </div>
                                 ) : null}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                     </div>
                   </CardContent>
                 ) : null}
