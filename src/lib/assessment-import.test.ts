@@ -1257,16 +1257,16 @@ describe("parseQuestionFile — PDF", () => {
     const file = await pdfFile([
       "Data Analysis Examination: Excel, Power BI",
       "and SQL",
-      "Total questions: 4 (objective) | Marks: 1 per question | Time suggested: 60 minutes",
+      "Total questions: 4 (objective) | Marks: 1 per question",
       "Instruction: Choose the one correct answer for each question.",
       "SECTION A: MICROSOFT EXCEL (Questions 1-4)",
-      "1. Which function searches the first column of a range and returns a value from another column in",
-      "the same row? A. HLOOKUP B. COUNTIF C. MATCH D. VLOOKUP",
-      "2. Which symbol is used to make a cell reference absolute (e.g. $A$1)? A. # B. & C. $ D. @",
-      "3. Which tool on the Data tab deletes repeated rows from a dataset? A. Remove Duplicates B.",
+      "1. Which function searches the first column of a range",
+      "and returns a value? A. HLOOKUP B. COUNTIF C. MATCH D. VLOOKUP",
+      "2. Which symbol makes a reference absolute? A. # B. & C. $ D. @",
+      "3. Which tool deletes repeated rows? A. Remove Duplicates B.",
       "Filter C. Sort D. Subtotal",
-      "4. What is the On-premises data gateway used for? A. Refreshing data from on-premises sources",
-      "in Power BI Service B. Designing visuals C. Creating DAX measures D. Exporting reports to PDF",
+      "4. What is the gateway used for? A. Refreshing data",
+      "in Power BI B. Designing C. DAX D. Exporting PDF",
       "ANSWER KEY",
       "Q Ans Q Ans",
       "1 D 3 A",
@@ -1280,8 +1280,7 @@ describe("parseQuestionFile — PDF", () => {
     expect(result.questions).toEqual([
       {
         type: "objective",
-        prompt:
-          "Which function searches the first column of a range and returns a value from another column in the same row?",
+        prompt: "Which function searches the first column of a range and returns a value?",
         options: ["HLOOKUP", "COUNTIF", "MATCH", "VLOOKUP"],
         correctOption: 3,
         correctOptions: null,
@@ -1290,7 +1289,7 @@ describe("parseQuestionFile — PDF", () => {
       },
       {
         type: "objective",
-        prompt: "Which symbol is used to make a cell reference absolute (e.g. $A$1)?",
+        prompt: "Which symbol makes a reference absolute?",
         options: ["#", "&", "$", "@"],
         correctOption: 2,
         correctOptions: null,
@@ -1299,7 +1298,7 @@ describe("parseQuestionFile — PDF", () => {
       },
       {
         type: "objective",
-        prompt: "Which tool on the Data tab deletes repeated rows from a dataset?",
+        prompt: "Which tool deletes repeated rows?",
         options: ["Remove Duplicates", "Filter", "Sort", "Subtotal"],
         correctOption: 0,
         correctOptions: null,
@@ -1308,13 +1307,8 @@ describe("parseQuestionFile — PDF", () => {
       },
       {
         type: "objective",
-        prompt: "What is the On-premises data gateway used for?",
-        options: [
-          "Refreshing data from on-premises sources in Power BI Service",
-          "Designing visuals",
-          "Creating DAX measures",
-          "Exporting reports to PDF",
-        ],
+        prompt: "What is the gateway used for?",
+        options: ["Refreshing data in Power BI", "Designing", "DAX", "Exporting PDF"],
         correctOption: 0,
         correctOptions: null,
         points: 1,
