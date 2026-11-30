@@ -2,15 +2,21 @@ import * as XLSX from "xlsx";
 import mammoth from "mammoth";
 import WordExtractor from "word-extractor";
 import { extractText } from "unpdf";
+import {
+  emptySpreadsheetData,
+  parseSpreadsheetConfig,
+  type SpreadsheetConfig,
+} from "@/lib/spreadsheet";
 
 export type ImportedQuestion = {
-  type: "objective" | "multiple" | "written";
+  type: "objective" | "multiple" | "written" | "spreadsheet";
   prompt: string;
   options: string[] | null;
   correctOption: number | null;
   correctOptions: number[] | null;
   points: number;
   section?: string | null;
+  spreadsheetData?: SpreadsheetConfig | null;
 };
 
 export type ImportResult = {
@@ -789,7 +795,12 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
     }
 
     const type = row.type;
-    if (type !== "objective" && type !== "multiple" && type !== "written") {
+    if (
+      type !== "objective" &&
+      type !== "multiple" &&
+      type !== "written" &&
+      type !== "spreadsheet"
+    ) {
       return { ok: false, error: `${label}: type must be "objective", "multiple" or "written".` };
     }
     const prompt = typeof row.prompt === "string" ? row.prompt.trim() : "";
@@ -800,6 +811,30 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
     }
     const section = typeof row.section === "string" ? row.section.trim() || null : null;
     const sectionFields = section ? { section } : {};
+
+    if (type === "spreadsheet") {
+      const config = row.spreadsheetData
+        ? parseSpreadsheetConfig(
+            typeof row.spreadsheetData === "string"
+              ? row.spreadsheetData
+              : JSON.stringify(row.spreadsheetData)
+          )
+        : { starter: emptySpreadsheetData() };
+      if (!config) {
+        return { ok: false, error: `${label}: invalid spreadsheet configuration.` };
+      }
+      questions.push({
+        type,
+        prompt,
+        options: null,
+        correctOption: null,
+        correctOptions: null,
+        points,
+        ...sectionFields,
+        spreadsheetData: config,
+      });
+      continue;
+    }
 
     if (type === "written") {
       questions.push({

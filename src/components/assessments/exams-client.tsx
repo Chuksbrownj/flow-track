@@ -1418,7 +1418,13 @@ function PreviewQuestionsDialog({
   }
 
   const typeLabel = (type: ImportedQuestion["type"]) =>
-    type === "written" ? "Written" : type === "multiple" ? "Multiple answer" : "Objective";
+    type === "written"
+      ? "Written"
+      : type === "multiple"
+        ? "Multiple answer"
+        : type === "spreadsheet"
+          ? "Spreadsheet (Excel)"
+          : "Objective";
   const pointsLabel = (points: number) => `${points} pt${points === 1 ? "" : "s"}`;
 
   return (
@@ -1475,6 +1481,7 @@ function PreviewQuestionsDialog({
                 <SelectItem value="objective">Objective</SelectItem>
                 <SelectItem value="multiple">Multiple answer</SelectItem>
                 <SelectItem value="written">Written</SelectItem>
+                <SelectItem value="spreadsheet">Spreadsheet (Excel)</SelectItem>
               </SelectContent>
             </Select>
             <Button
@@ -1573,6 +1580,13 @@ function PreviewQuestionsDialog({
                                 </li>
                               ))}
                             </ul>
+                          ) : question.type === "spreadsheet" ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Interactive Excel spreadsheet
+                              {question.spreadsheetData?.expectedCells?.length
+                                ? ` · ${question.spreadsheetData.expectedCells.length} auto-graded cell(s)`
+                                : " · graded manually"}
+                            </p>
                           ) : (
                             <p className="mt-1 text-xs text-muted-foreground">Theory answer — graded manually.</p>
                           )}
@@ -1635,9 +1649,17 @@ function InlineQuestionEditor({
   onSave: (question: ImportedQuestion) => void;
   onCancel: () => void;
 }) {
-  const [type, setType] = useState<"objective" | "multiple" | "written">(initial.type);
+  const [type, setType] = useState<"objective" | "multiple" | "written" | "spreadsheet">(
+    initial.type
+  );
   const [section, setSection] = useState(initial.section ?? "");
   const [prompt, setPrompt] = useState(initial.prompt);
+  const [sheetStarter, setSheetStarter] = useState<SpreadsheetData>(
+    () => initial.spreadsheetData?.starter ?? emptySpreadsheetData()
+  );
+  const [expectedCells, setExpectedCells] = useState<SpreadsheetExpectedCell[]>(
+    () => initial.spreadsheetData?.expectedCells ?? []
+  );
   const [options, setOptions] = useState<string[]>(
     initial.options ? [...initial.options] : ["", "", "", ""]
   );
@@ -1686,6 +1708,24 @@ function InlineQuestionEditor({
         correctOptions: null,
         points: parsedPoints,
         ...sectionFields,
+      });
+      return;
+    }
+
+    if (type === "spreadsheet") {
+      const validChecks = expectedCells.filter((c) => c.cell.trim() && c.expected.trim());
+      onSave({
+        type: "spreadsheet",
+        prompt: trimmedPrompt,
+        options: null,
+        correctOption: null,
+        correctOptions: null,
+        points: parsedPoints,
+        ...sectionFields,
+        spreadsheetData: {
+          starter: sheetStarter,
+          ...(validChecks.length > 0 ? { expectedCells: validChecks } : {}),
+        },
       });
       return;
     }
@@ -1764,7 +1804,12 @@ function InlineQuestionEditor({
         </div>
         <div className="space-y-2">
           <Label>Type</Label>
-          <Select value={type} onValueChange={(value) => setType(value as "objective" | "multiple" | "written")}>
+          <Select
+            value={type}
+            onValueChange={(value) =>
+              setType(value as "objective" | "multiple" | "written" | "spreadsheet")
+            }
+          >
             <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -1772,6 +1817,7 @@ function InlineQuestionEditor({
               <SelectItem value="objective">Objective</SelectItem>
               <SelectItem value="multiple">Multiple answer</SelectItem>
               <SelectItem value="written">Written</SelectItem>
+              <SelectItem value="spreadsheet">Spreadsheet (Excel)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1817,6 +1863,65 @@ function InlineQuestionEditor({
               Add option
             </Button>
           ) : null}
+        </div>
+      ) : type === "spreadsheet" ? (
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label>Starter workbook (optional — upload .xlsx/.csv or type cells)</Label>
+            <SpreadsheetEditor value={sheetStarter} onChange={setSheetStarter} allowUpload />
+          </div>
+          <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium">Auto-grade target cells (optional)</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() => setExpectedCells((prev) => [...prev, { cell: "", expected: "" }])}
+              >
+                <Plus className="h-3 w-3" />
+                Add check
+              </Button>
+            </div>
+            {expectedCells.map((item, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <Input
+                  value={item.cell}
+                  placeholder="Cell (e.g. E2)"
+                  className="h-8 w-28 font-mono text-xs uppercase"
+                  onChange={(event) =>
+                    setExpectedCells((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, cell: event.target.value.toUpperCase() } : row
+                      )
+                    )
+                  }
+                />
+                <Input
+                  value={item.expected}
+                  placeholder="Expected result"
+                  className="h-8 flex-1 text-xs"
+                  onChange={(event) =>
+                    setExpectedCells((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, expected: event.target.value } : row
+                      )
+                    )
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  onClick={() => setExpectedCells((prev) => prev.filter((_, i) => i !== idx))}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">Theory answer — graded manually.</p>

@@ -232,6 +232,9 @@ export async function importQuestions(
           correctOptions: question.correctOptions
             ? JSON.stringify(question.correctOptions)
             : null,
+          spreadsheetData: question.spreadsheetData
+            ? JSON.stringify(question.spreadsheetData)
+            : null,
           points: question.points,
           order: startOrder + index,
         }))
