@@ -20,8 +20,8 @@ type UniverCell = {
 type UniverCellMatrix = Record<number, Record<number, UniverCell>>;
 
 function toUniverWorkbookData(data: SpreadsheetData, fullScreen: boolean) {
-  const rowCount = Math.max(fullScreen ? 30 : 12, data.rows);
-  const columnCount = Math.max(fullScreen ? 18 : 8, data.cols);
+  const rowCount = Math.max(fullScreen ? 100 : 20, data.rows);
+  const columnCount = Math.max(fullScreen ? 26 : 12, data.cols);
   const cellData: UniverCellMatrix = {};
 
   for (const [ref, raw] of Object.entries(data.cells)) {
@@ -146,6 +146,7 @@ export default function UniverSheet({
           container,
           header: !readOnly,
           toolbar: !readOnly,
+          ribbonType: "classic",
           formulaBar: true,
           footer: { sheetBar: true, statisticBar: true, zoomSlider: true },
         }),
