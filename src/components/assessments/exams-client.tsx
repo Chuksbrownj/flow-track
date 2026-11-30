@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
+import { Fragment, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -563,8 +563,8 @@ export function ExamsClient({
                                       );
                                       const rawAns = submission.answers[question.id];
 
-                                      let statusBadge: React.ReactNode = null;
-                                      let answerBody: React.ReactNode = null;
+                                      let statusBadge: ReactNode = null;
+                                      let answerBody: ReactNode = null;
 
                                       if (question.type === "objective" && question.options) {
                                         const chosenIdx =
@@ -1110,7 +1110,7 @@ function UploadQuestionsButton({
 }
 
 function isCorrectOption(
-  question: Pick<ImportedQuestion, "type" | "correctOption" | "correctOptions">,
+  question: { type: string; correctOption: number | null; correctOptions: number[] | null },
   optionIndex: number
 ): boolean {
   if (question.type === "objective") return question.correctOption === optionIndex;
