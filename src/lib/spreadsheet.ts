@@ -2,9 +2,15 @@ export type CellStyle = {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
+  fontFamily?: string;
+  fontSize?: number;
+  color?: string;
   align?: "left" | "center" | "right";
   format?: "general" | "currency" | "percent" | "number";
   bg?: string;
+  border?: boolean;
+  wrap?: boolean;
 };
 
 export type SpreadsheetData = {

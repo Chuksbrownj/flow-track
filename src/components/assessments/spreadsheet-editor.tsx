@@ -9,20 +9,29 @@ import {
   ArrowUpZA,
   Bold,
   Check,
+  Clipboard,
+  Columns3,
+  Copy,
   DollarSign,
+  Eye,
+  FilterX,
   Grid3x3,
   Italic,
+  PaintBucket,
   Percent,
   Plus,
   Redo2,
   RotateCcw,
+  Rows3,
   Sigma,
   Snowflake,
+  Strikethrough,
   Table2,
   Trash2,
   Underline,
   Undo2,
   Upload,
+  WrapText,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,28 +52,55 @@ import {
 type RibbonTab = "start" | "insert" | "formulas" | "data" | "view";
 type PivotAgg = "SUM" | "AVERAGE" | "COUNT" | "MIN" | "MAX";
 
-const EXCEL_FUNCTIONS = [
-  { name: "SUM", syntax: "=SUM(A1:A10)" },
-  { name: "AVERAGE", syntax: "=AVERAGE(A1:A10)" },
-  { name: "COUNT", syntax: "=COUNT(A1:A10)" },
-  { name: "COUNTA", syntax: "=COUNTA(A1:A10)" },
-  { name: "IF", syntax: '=IF(A1>=50,"Pass","Fail")' },
-  { name: "AND", syntax: "=AND(A1>0,B1>0)" },
-  { name: "OR", syntax: "=OR(A1>0,B1>0)" },
-  { name: "COUNTIF", syntax: '=COUNTIF(A1:A10,">50")' },
-  { name: "SUMIF", syntax: '=SUMIF(A1:A10,">50",B1:B10)' },
-  { name: "SUMIFS", syntax: '=SUMIFS(C1:C10,A1:A10,"Sales")' },
-  { name: "VLOOKUP", syntax: "=VLOOKUP(A2,B2:D10,2,FALSE)" },
-  { name: "XLOOKUP", syntax: "=XLOOKUP(A2,B2:B10,C2:C10)" },
-  { name: "INDEX", syntax: "=INDEX(A1:C10,2,3)" },
-  { name: "MATCH", syntax: "=MATCH(A2,B1:B10,0)" },
-  { name: "MIN", syntax: "=MIN(A1:A10)" },
-  { name: "MAX", syntax: "=MAX(A1:A10)" },
-  { name: "ROUND", syntax: "=ROUND(A1,2)" },
-  { name: "TRIM", syntax: "=TRIM(A1)" },
-  { name: "LEFT", syntax: "=LEFT(A1,4)" },
-  { name: "RIGHT", syntax: "=RIGHT(A1,4)" },
-];
+const FONT_FAMILIES = ["Arial", "Calibri", "Times New Roman", "Courier New", "Georgia", "Verdana"];
+const FONT_SIZES = [10, 11, 12, 14, 16, 18, 20, 24];
+
+const FORMULA_CATEGORIES: Record<string, { name: string; syntax: string }[]> = {
+  "Math & Trig": [
+    { name: "SUM", syntax: "=SUM(A1:A10)" },
+    { name: "SUMIF", syntax: '=SUMIF(A1:A10,">50",B1:B10)' },
+    { name: "SUMIFS", syntax: '=SUMIFS(C1:C10,A1:A10,"Sales")' },
+    { name: "ROUND", syntax: "=ROUND(A1,2)" },
+    { name: "ABS", syntax: "=ABS(A1)" },
+  ],
+  Statistical: [
+    { name: "AVERAGE", syntax: "=AVERAGE(A1:A10)" },
+    { name: "COUNT", syntax: "=COUNT(A1:A10)" },
+    { name: "COUNTA", syntax: "=COUNTA(A1:A10)" },
+    { name: "COUNTIF", syntax: '=COUNTIF(A1:A10,">50")' },
+    { name: "MIN", syntax: "=MIN(A1:A10)" },
+    { name: "MAX", syntax: "=MAX(A1:A10)" },
+  ],
+  Logical: [
+    { name: "IF", syntax: '=IF(A1>=50,"Pass","Fail")' },
+    { name: "AND", syntax: "=AND(A1>0,B1>0)" },
+    { name: "OR", syntax: "=OR(A1>0,B1>0)" },
+    { name: "NOT", syntax: "=NOT(A1=0)" },
+    { name: "IFERROR", syntax: '=IFERROR(A1/B1,"Error")' },
+  ],
+  "Lookup & Ref": [
+    { name: "VLOOKUP", syntax: "=VLOOKUP(A2,B2:D10,2,FALSE)" },
+    { name: "XLOOKUP", syntax: "=XLOOKUP(A2,B2:B10,C2:C10)" },
+    { name: "INDEX", syntax: "=INDEX(A1:C10,2,3)" },
+    { name: "MATCH", syntax: "=MATCH(A2,B1:B10,0)" },
+  ],
+  Text: [
+    { name: "LEFT", syntax: "=LEFT(A1,4)" },
+    { name: "RIGHT", syntax: "=RIGHT(A1,4)" },
+    { name: "MID", syntax: "=MID(A1,2,3)" },
+    { name: "LEN", syntax: "=LEN(A1)" },
+    { name: "TRIM", syntax: "=TRIM(A1)" },
+    { name: "UPPER", syntax: "=UPPER(A1)" },
+    { name: "LOWER", syntax: "=LOWER(A1)" },
+    { name: "CONCAT", syntax: '=CONCAT(A1," ",B1)' },
+  ],
+  "Date & Time": [
+    { name: "TODAY", syntax: "=TODAY()" },
+    { name: "NOW", syntax: "=NOW()" },
+  ],
+};
+
+const ALL_FUNCTIONS = Object.values(FORMULA_CATEGORIES).flat();
 
 function formatDisplay(val: string | number | boolean, style?: CellStyle): string {
   if (typeof val === "boolean") return val ? "TRUE" : "FALSE";
@@ -120,10 +156,13 @@ export function SpreadsheetEditor({
   const [selected, setSelected] = useState<string>("A1");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<string>("");
+  const [clipboard, setClipboard] = useState<{ raw: string; style?: CellStyle } | null>(null);
   const [history, setHistory] = useState<SpreadsheetData[]>([]);
   const [redoStack, setRedoStack] = useState<SpreadsheetData[]>([]);
   const [showGridlines, setShowGridlines] = useState(true);
+  const [showFormulaBar, setShowFormulaBar] = useState(true);
   const [freezeTopRow, setFreezeTopRow] = useState(false);
+  const [freezeFirstCol, setFreezeFirstCol] = useState(false);
   const [zoom, setZoom] = useState<75 | 100 | 125>(100);
 
   // Pivot Table builder state
@@ -147,7 +186,7 @@ export function SpreadsheetEditor({
     const match = /=([A-Za-z]+)$/.exec(activeFormulaText);
     if (!match) return [];
     const prefix = match[1].toUpperCase();
-    return EXCEL_FUNCTIONS.filter((f) => f.name.startsWith(prefix)).slice(0, 6);
+    return ALL_FUNCTIONS.filter((f) => f.name.startsWith(prefix)).slice(0, 6);
   }, [activeFormulaText, readOnly]);
 
   const usedBounds = useMemo(() => detectUsedBounds(value.cells), [value.cells]);
@@ -243,6 +282,60 @@ export function SpreadsheetEditor({
     gridRef.current?.focus();
   }
 
+  function shiftRow(atRow: number, delta: 1 | -1) {
+    if (readOnly) return;
+    const nextCells: Record<string, string> = {};
+    const nextStyles: Record<string, CellStyle> = {};
+    for (const [ref, val] of Object.entries(value.cells)) {
+      const coord = parseCellRef(ref);
+      if (!coord) continue;
+      if (delta === -1 && coord.row === atRow) continue;
+      const newRow = coord.row >= atRow ? coord.row + delta : coord.row;
+      if (newRow >= 0 && newRow < MAX_SHEET_ROWS) {
+        nextCells[formatCellRef(newRow, coord.col)] = val;
+      }
+    }
+    if (value.styles) {
+      for (const [ref, st] of Object.entries(value.styles)) {
+        const coord = parseCellRef(ref);
+        if (!coord) continue;
+        if (delta === -1 && coord.row === atRow) continue;
+        const newRow = coord.row >= atRow ? coord.row + delta : coord.row;
+        if (newRow >= 0 && newRow < MAX_SHEET_ROWS) {
+          nextStyles[formatCellRef(newRow, coord.col)] = st;
+        }
+      }
+    }
+    pushChange({ ...value, cells: nextCells, styles: nextStyles });
+  }
+
+  function shiftCol(atCol: number, delta: 1 | -1) {
+    if (readOnly) return;
+    const nextCells: Record<string, string> = {};
+    const nextStyles: Record<string, CellStyle> = {};
+    for (const [ref, val] of Object.entries(value.cells)) {
+      const coord = parseCellRef(ref);
+      if (!coord) continue;
+      if (delta === -1 && coord.col === atCol) continue;
+      const newCol = coord.col >= atCol ? coord.col + delta : coord.col;
+      if (newCol >= 0 && newCol < MAX_SHEET_COLS) {
+        nextCells[formatCellRef(coord.row, newCol)] = val;
+      }
+    }
+    if (value.styles) {
+      for (const [ref, st] of Object.entries(value.styles)) {
+        const coord = parseCellRef(ref);
+        if (!coord) continue;
+        if (delta === -1 && coord.col === atCol) continue;
+        const newCol = coord.col >= atCol ? coord.col + delta : coord.col;
+        if (newCol >= 0 && newCol < MAX_SHEET_COLS) {
+          nextStyles[formatCellRef(coord.row, newCol)] = st;
+        }
+      }
+    }
+    pushChange({ ...value, cells: nextCells, styles: nextStyles });
+  }
+
   function handleSortColumn(ascending: boolean) {
     if (readOnly || !usedBounds) return;
     const sortCol = selectedCoord.col;
@@ -286,6 +379,48 @@ export function SpreadsheetEditor({
     toast.success(`Sorted by column ${colIndexToLetter(sortCol)} (${ascending ? "A–Z" : "Z–A"}).`);
   }
 
+  function handleRemoveDuplicates() {
+    if (readOnly || !usedBounds) return;
+    const col = selectedCoord.col;
+    const seen = new Set<string>();
+    const keptRows: Record<number, string>[] = [];
+    let removed = 0;
+
+    for (let r = 1; r <= usedBounds.maxRow; r += 1) {
+      const key = String(value.cells[formatCellRef(r, col)] ?? "").trim().toLowerCase();
+      const rowValues: Record<number, string> = {};
+      let nonEmpty = false;
+      for (let c = 0; c <= usedBounds.maxCol; c += 1) {
+        const raw = value.cells[formatCellRef(r, c)];
+        if (raw !== undefined && raw !== "") {
+          rowValues[c] = raw;
+          nonEmpty = true;
+        }
+      }
+      if (!nonEmpty) continue;
+      if (seen.has(key)) {
+        removed += 1;
+      } else {
+        seen.add(key);
+        keptRows.push(rowValues);
+      }
+    }
+
+    const nextCells = { ...value.cells };
+    for (let r = 1; r <= usedBounds.maxRow; r += 1) {
+      for (let c = 0; c <= usedBounds.maxCol; c += 1) {
+        delete nextCells[formatCellRef(r, c)];
+      }
+    }
+    keptRows.forEach((rowObj, idx) => {
+      for (const [cStr, val] of Object.entries(rowObj)) {
+        nextCells[formatCellRef(idx + 1, Number(cStr))] = val;
+      }
+    });
+    pushChange({ ...value, cells: nextCells });
+    toast.success(`Removed ${removed} duplicate row${removed === 1 ? "" : "s"}.`);
+  }
+
   function handleInsertPivotTable() {
     if (readOnly || !usedBounds) {
       toast.error("Enter a table with headers in Row 1 first.");
@@ -326,8 +461,8 @@ export function SpreadsheetEditor({
     const h2 = formatCellRef(destCoord.row, destCoord.col + 1);
     nextCells[h1] = rowHeaderLabel;
     nextCells[h2] = aggHeader;
-    nextStyles[h1] = { bold: true, bg: "#e8f5e9" };
-    nextStyles[h2] = { bold: true, align: "right", bg: "#e8f5e9" };
+    nextStyles[h1] = { bold: true, bg: "#e8f5e9", border: true };
+    nextStyles[h2] = { bold: true, align: "right", bg: "#e8f5e9", border: true };
 
     const entries = [...groups.entries()];
     entries.forEach(([label, nums], idx) => {
@@ -346,7 +481,8 @@ export function SpreadsheetEditor({
       }
       nextCells[c1] = label;
       nextCells[c2] = String(Number(aggVal.toFixed(4)));
-      nextStyles[c2] = { align: "right" };
+      nextStyles[c1] = { border: true };
+      nextStyles[c2] = { align: "right", border: true };
     });
 
     const totalRow = destCoord.row + 1 + entries.length;
@@ -363,8 +499,8 @@ export function SpreadsheetEditor({
           : pivotAgg === "MAX"
             ? `=MAX(${rangeStart}:${rangeEnd})`
             : `=SUM(${rangeStart}:${rangeEnd})`;
-    nextStyles[t1] = { bold: true, bg: "#f1f5f9" };
-    nextStyles[t2] = { bold: true, align: "right", bg: "#f1f5f9" };
+    nextStyles[t1] = { bold: true, bg: "#f1f5f9", border: true };
+    nextStyles[t2] = { bold: true, align: "right", bg: "#f1f5f9", border: true };
 
     pushChange({
       ...value,
@@ -398,6 +534,8 @@ export function SpreadsheetEditor({
     const sum = nums.reduce((a, b) => a + b, 0);
     return { count: nums.length, sum, avg: sum / nums.length };
   }, [evaluated]);
+
+  const currentFontSize = selectedStyle?.fontSize ?? 11;
 
   return (
     <div className="overflow-hidden rounded-lg border border-slate-300 bg-white text-slate-900 shadow-sm">
@@ -500,6 +638,59 @@ export function SpreadsheetEditor({
                 >
                   <Redo2 className="h-3.5 w-3.5" />
                 </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-slate-700 hover:bg-slate-200/70"
+                  title="Copy cell"
+                  onClick={() => setClipboard({ raw: selectedRaw, style: selectedStyle })}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-slate-700 hover:bg-slate-200/70"
+                  title="Paste cell"
+                  disabled={!clipboard}
+                  onClick={() => {
+                    if (!clipboard) return;
+                    const nextCells = { ...value.cells, [selected]: clipboard.raw };
+                    const nextStyles = clipboard.style
+                      ? { ...(value.styles ?? {}), [selected]: clipboard.style }
+                      : value.styles;
+                    pushChange({ ...value, cells: nextCells, styles: nextStyles });
+                  }}
+                >
+                  <Clipboard className="h-3.5 w-3.5" />
+                </Button>
+                <div className="mx-1 h-4 w-px bg-slate-300" />
+                <select
+                  aria-label="Font family"
+                  value={selectedStyle?.fontFamily ?? "Arial"}
+                  onChange={(e) => updateCellStyle({ fontFamily: e.target.value })}
+                  className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs text-slate-700"
+                >
+                  {FONT_FAMILIES.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Font size"
+                  value={currentFontSize}
+                  onChange={(e) => updateCellStyle({ fontSize: Number(e.target.value) })}
+                  className="h-7 w-14 rounded border border-slate-300 bg-white px-1 text-xs text-slate-700"
+                >
+                  {FONT_SIZES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
                 <div className="mx-1 h-4 w-px bg-slate-300" />
                 <Button
                   type="button"
@@ -536,6 +727,54 @@ export function SpreadsheetEditor({
                   onClick={() => updateCellStyle({ underline: !selectedStyle?.underline })}
                 >
                   <Underline className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={`h-7 w-7 hover:bg-slate-200/70 ${
+                    selectedStyle?.strike ? "bg-blue-100 text-blue-800" : "text-slate-700"
+                  }`}
+                  title="Strikethrough"
+                  onClick={() => updateCellStyle({ strike: !selectedStyle?.strike })}
+                >
+                  <Strikethrough className="h-3.5 w-3.5" />
+                </Button>
+                <label
+                  className="inline-flex h-7 cursor-pointer items-center gap-0.5 rounded px-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200/70"
+                  title="Text color"
+                >
+                  <span>A</span>
+                  <input
+                    type="color"
+                    value={selectedStyle?.color ?? "#0f172a"}
+                    onChange={(e) => updateCellStyle({ color: e.target.value })}
+                    className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                  />
+                </label>
+                <label
+                  className="inline-flex h-7 cursor-pointer items-center gap-0.5 rounded px-1.5 text-slate-700 hover:bg-slate-200/70"
+                  title="Fill color"
+                >
+                  <PaintBucket className="h-3.5 w-3.5" />
+                  <input
+                    type="color"
+                    value={selectedStyle?.bg ?? "#ffffff"}
+                    onChange={(e) => updateCellStyle({ bg: e.target.value })}
+                    className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={`h-7 w-7 hover:bg-slate-200/70 ${
+                    selectedStyle?.border ? "bg-blue-100 text-blue-800" : "text-slate-700"
+                  }`}
+                  title="Cell border"
+                  onClick={() => updateCellStyle({ border: !selectedStyle?.border })}
+                >
+                  <Grid3x3 className="h-3.5 w-3.5" />
                 </Button>
                 <div className="mx-1 h-4 w-px bg-slate-300" />
                 <Button
@@ -574,7 +813,32 @@ export function SpreadsheetEditor({
                 >
                   <AlignRight className="h-3.5 w-3.5" />
                 </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={`h-7 w-7 hover:bg-slate-200/70 ${
+                    selectedStyle?.wrap ? "bg-blue-100 text-blue-800" : "text-slate-700"
+                  }`}
+                  title="Wrap text"
+                  onClick={() => updateCellStyle({ wrap: !selectedStyle?.wrap })}
+                >
+                  <WrapText className="h-3.5 w-3.5" />
+                </Button>
                 <div className="mx-1 h-4 w-px bg-slate-300" />
+                <select
+                  aria-label="Number format"
+                  value={selectedStyle?.format ?? "general"}
+                  onChange={(e) =>
+                    updateCellStyle({ format: e.target.value as CellStyle["format"] })
+                  }
+                  className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs text-slate-700"
+                >
+                  <option value="general">General</option>
+                  <option value="number">Number (.00)</option>
+                  <option value="currency">Currency ($)</option>
+                  <option value="percent">Percent (%)</option>
+                </select>
                 <Button
                   type="button"
                   variant="ghost"
@@ -606,22 +870,6 @@ export function SpreadsheetEditor({
                   }
                 >
                   <Percent className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className={`h-7 px-2 font-mono text-[11px] hover:bg-slate-200/70 ${
-                    selectedStyle?.format === "number" ? "bg-blue-100 text-blue-800" : "text-slate-700"
-                  }`}
-                  title="Decimal format (.00)"
-                  onClick={() =>
-                    updateCellStyle({
-                      format: selectedStyle?.format === "number" ? "general" : "number",
-                    })
-                  }
-                >
-                  .00
                 </Button>
                 <div className="mx-1 h-4 w-px bg-slate-300" />
                 {displayRows < MAX_SHEET_ROWS ? (
@@ -668,7 +916,53 @@ export function SpreadsheetEditor({
                   variant="ghost"
                   size="sm"
                   className="h-7 gap-1.5 px-2 text-xs text-slate-700 hover:bg-slate-200/70"
-                  onClick={() => setShowPivotModal(true)}
+                  onClick={() => shiftRow(selectedCoord.row, 1)}
+                >
+                  <Rows3 className="h-3.5 w-3.5" />
+                  Insert row above
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs text-slate-700 hover:bg-slate-200/70"
+                  onClick={() => shiftCol(selectedCoord.col, 1)}
+                >
+                  <Columns3 className="h-3.5 w-3.5" />
+                  Insert col left
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs text-slate-700 hover:bg-slate-200/70"
+                  onClick={() => shiftRow(selectedCoord.row, -1)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete row
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs text-slate-700 hover:bg-slate-200/70"
+                  onClick={() => shiftCol(selectedCoord.col, -1)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete col
+                </Button>
+                <div className="mx-1 h-4 w-px bg-slate-300" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                  onClick={() => {
+                    if (!pivotDest && usedBounds) {
+                      setPivotDest(formatCellRef(0, Math.min(displayCols - 2, usedBounds.maxCol + 2)));
+                    }
+                    setShowPivotModal(true);
+                  }}
                 >
                   <Table2 className="h-3.5 w-3.5" />
                   Pivot Table
@@ -685,7 +979,7 @@ export function SpreadsheetEditor({
                 </Button>
               </>
             ) : activeTab === "formulas" ? (
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   type="button"
                   variant="ghost"
@@ -696,24 +990,26 @@ export function SpreadsheetEditor({
                   <Sigma className="h-3.5 w-3.5" />
                   AutoSum
                 </Button>
-                <div className="mx-1 h-4 w-px bg-slate-300" />
-                {["SUM", "AVERAGE", "COUNT", "IF", "VLOOKUP", "XLOOKUP", "COUNTIF", "SUMIF", "SUMIFS"].map(
-                  (name) => {
-                    const fn = EXCEL_FUNCTIONS.find((f) => f.name === name);
-                    if (!fn) return null;
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => startEditing(selected, fn.syntax)}
-                        className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 hover:border-emerald-400 hover:bg-emerald-50"
-                        title={fn.syntax}
-                      >
-                        {name}
-                      </button>
-                    );
-                  }
-                )}
+                <div className="mx-0.5 h-4 w-px bg-slate-300" />
+                {Object.entries(FORMULA_CATEGORIES).map(([category, fns]) => (
+                  <select
+                    key={category}
+                    aria-label={category}
+                    value=""
+                    onChange={(e) => {
+                      const syntax = e.target.value;
+                      if (syntax) startEditing(selected, syntax);
+                    }}
+                    className="h-7 rounded border border-slate-300 bg-white px-2 text-xs text-slate-700"
+                  >
+                    <option value="">{category} ▾</option>
+                    {fns.map((f) => (
+                      <option key={f.name} value={f.syntax}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                ))}
               </div>
             ) : activeTab === "data" ? (
               <>
@@ -736,6 +1032,16 @@ export function SpreadsheetEditor({
                 >
                   <ArrowUpZA className="h-3.5 w-3.5" />
                   Sort Z–A
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs text-slate-700 hover:bg-slate-200/70"
+                  onClick={handleRemoveDuplicates}
+                >
+                  <FilterX className="h-3.5 w-3.5" />
+                  Remove Duplicates
                 </Button>
                 <div className="mx-1 h-4 w-px bg-slate-300" />
                 <Button
@@ -773,12 +1079,36 @@ export function SpreadsheetEditor({
                   variant="ghost"
                   size="sm"
                   className={`h-7 gap-1.5 px-2 text-xs ${
+                    freezeFirstCol ? "bg-blue-100 text-blue-800" : "text-slate-700"
+                  }`}
+                  onClick={() => setFreezeFirstCol((v) => !v)}
+                >
+                  <Snowflake className="h-3.5 w-3.5" />
+                  Freeze Col A
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={`h-7 gap-1.5 px-2 text-xs ${
                     showGridlines ? "bg-blue-100 text-blue-800" : "text-slate-700"
                   }`}
                   onClick={() => setShowGridlines((v) => !v)}
                 >
                   <Grid3x3 className="h-3.5 w-3.5" />
                   Gridlines
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={`h-7 gap-1.5 px-2 text-xs ${
+                    showFormulaBar ? "bg-blue-100 text-blue-800" : "text-slate-700"
+                  }`}
+                  onClick={() => setShowFormulaBar((v) => !v)}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Formula Bar
                 </Button>
               </>
             )}
@@ -869,78 +1199,80 @@ export function SpreadsheetEditor({
       ) : null}
 
       {/* Formula Bar */}
-      <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-2 py-1">
-        <span className="inline-flex h-6 min-w-12 items-center justify-center rounded border border-slate-300 bg-slate-50 px-2 text-xs font-semibold text-slate-800 tabular-nums">
-          {selected}
-        </span>
-        {!readOnly ? (
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={() => finishEditing(false)}
-              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"
-              title="Cancel (Esc)"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => finishEditing(true)}
-              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-emerald-700"
-              title="Confirm (Enter)"
-            >
-              <Check className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : null}
-        <span className="px-1 font-serif text-xs font-semibold italic text-emerald-700">fx</span>
-        <Input
-          value={editing === selected ? draft : selectedRaw}
-          readOnly={readOnly}
-          placeholder={readOnly ? "" : "Type value or =FORMULA (e.g. =SUM(A1:A5))"}
-          className="h-6 flex-1 border-0 bg-transparent px-1 font-mono text-xs text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:ring-0"
-          onFocus={() => {
-            if (!readOnly && editing !== selected) {
-              setEditing(selected);
-              setDraft(selectedRaw);
-            }
-          }}
-          onChange={(event) => {
-            if (readOnly) return;
-            setEditing(selected);
-            setDraft(event.target.value);
-          }}
-          onBlur={() => finishEditing(true)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              finishEditing(true, 1, 0);
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              finishEditing(false);
-            }
-          }}
-        />
-        {formulaSuggestions.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1">
-            {formulaSuggestions.map((fn) => (
+      {showFormulaBar ? (
+        <div className="flex items-center gap-1.5 border-b border-slate-200 bg-white px-2 py-1">
+          <span className="inline-flex h-6 min-w-12 items-center justify-center rounded border border-slate-300 bg-slate-50 px-2 text-xs font-semibold text-slate-800 tabular-nums">
+            {selected}
+          </span>
+          {!readOnly ? (
+            <div className="flex items-center">
               <button
-                key={fn.name}
                 type="button"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  setEditing(selected);
-                  setDraft(fn.syntax);
-                }}
-                className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
-                title={fn.syntax}
+                onClick={() => finishEditing(false)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                title="Cancel (Esc)"
               >
-                {fn.name}
+                <X className="h-3.5 w-3.5" />
               </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
+              <button
+                type="button"
+                onClick={() => finishEditing(true)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-emerald-700"
+                title="Confirm (Enter)"
+              >
+                <Check className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : null}
+          <span className="px-1 font-serif text-xs font-semibold italic text-emerald-700">fx</span>
+          <Input
+            value={editing === selected ? draft : selectedRaw}
+            readOnly={readOnly}
+            placeholder={readOnly ? "" : "Type value or =FORMULA (e.g. =SUM(A1:A5))"}
+            className="h-6 flex-1 border-0 bg-transparent px-1 font-mono text-xs text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:ring-0"
+            onFocus={() => {
+              if (!readOnly && editing !== selected) {
+                setEditing(selected);
+                setDraft(selectedRaw);
+              }
+            }}
+            onChange={(event) => {
+              if (readOnly) return;
+              setEditing(selected);
+              setDraft(event.target.value);
+            }}
+            onBlur={() => finishEditing(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                finishEditing(true, 1, 0);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                finishEditing(false);
+              }
+            }}
+          />
+          {formulaSuggestions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1">
+              {formulaSuggestions.map((fn) => (
+                <button
+                  key={fn.name}
+                  type="button"
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    setEditing(selected);
+                    setDraft(fn.syntax);
+                  }}
+                  className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                  title={fn.syntax}
+                >
+                  {fn.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Univer-style Spreadsheet Grid */}
       <div
@@ -996,7 +1328,7 @@ export function SpreadsheetEditor({
                       isColActive
                         ? "bg-emerald-100 text-emerald-900"
                         : "bg-slate-100 text-slate-600"
-                    }`}
+                    } ${freezeFirstCol && c === 0 ? "sticky left-11 z-20" : ""}`}
                   >
                     {colIndexToLetter(c)}
                   </th>
@@ -1007,9 +1339,9 @@ export function SpreadsheetEditor({
           <tbody>
             {Array.from({ length: displayRows }, (_, r) => {
               const isRowActive = r === selectedCoord.row;
-              const isFrozen = freezeTopRow && r === 0;
+              const isFrozenRow = freezeTopRow && r === 0;
               return (
-                <tr key={r} className={isFrozen ? "sticky top-[25px] z-10 shadow-xs" : ""}>
+                <tr key={r} className={isFrozenRow ? "sticky top-[25px] z-10 shadow-xs" : ""}>
                   <td
                     className={`sticky left-0 z-10 border-b border-r border-slate-300 px-2 py-1 text-center font-medium tabular-nums ${
                       isRowActive
@@ -1053,9 +1385,16 @@ export function SpreadsheetEditor({
                           gridRef.current?.focus();
                         }}
                         onDoubleClick={() => startEditing(ref)}
-                        style={cellStyle?.bg ? { backgroundColor: cellStyle.bg } : undefined}
+                        style={{
+                          ...(cellStyle?.bg ? { backgroundColor: cellStyle.bg } : {}),
+                          ...(cellStyle?.border ? { border: "1px solid #64748b" } : {}),
+                        }}
                         className={`p-0 ${
-                          showGridlines ? "border-b border-r border-slate-200 last:border-r-0" : ""
+                          freezeFirstCol && c === 0 ? "sticky left-11 z-10 bg-white" : ""
+                        } ${
+                          showGridlines && !cellStyle?.border
+                            ? "border-b border-r border-slate-200 last:border-r-0"
+                            : ""
                         } ${
                           isSelected
                             ? "ring-2 ring-inset ring-[#217346]"
@@ -1086,13 +1425,20 @@ export function SpreadsheetEditor({
                           />
                         ) : (
                           <div
-                            className={`h-7 truncate px-2 leading-7 ${alignClass} ${
+                            style={{
+                              fontFamily: cellStyle?.fontFamily ?? undefined,
+                              fontSize: cellStyle?.fontSize ? `${cellStyle.fontSize}px` : undefined,
+                              color: isError ? undefined : (cellStyle?.color ?? undefined),
+                            }}
+                            className={`h-7 px-2 leading-7 ${
+                              cellStyle?.wrap ? "whitespace-normal leading-tight py-1 h-auto min-h-7" : "truncate"
+                            } ${alignClass} ${
                               cellStyle?.bold ? "font-semibold" : ""
                             } ${cellStyle?.italic ? "italic" : ""} ${
                               cellStyle?.underline ? "underline" : ""
-                            } ${isError ? "font-medium text-red-600" : "text-slate-900"} ${
-                              typeof evalVal === "number" ? "tabular-nums" : ""
-                            }`}
+                            } ${cellStyle?.strike ? "line-through" : ""} ${
+                              isError ? "font-medium text-red-600" : "text-slate-900"
+                            } ${typeof evalVal === "number" ? "tabular-nums" : ""}`}
                             title={raw.startsWith("=") ? `${raw} → ${display}` : display}
                           >
                             {display}
