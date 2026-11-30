@@ -1,8 +1,15 @@
+export type CellStyle = {
+  bold?: boolean;
+  align?: "left" | "center" | "right";
+  format?: "general" | "currency" | "percent";
+};
+
 export type SpreadsheetData = {
   rows: number;
   cols: number;
   /** Sparse map of upper-case cell ref (e.g. "A1") -> raw input (value or "=FORMULA") */
   cells: Record<string, string>;
+  styles?: Record<string, CellStyle>;
 };
 
 export type SpreadsheetExpectedCell = {
@@ -123,10 +130,15 @@ export function parseSpreadsheetAnswer(
       parsed.cells && typeof parsed.cells === "object"
         ? (parsed.cells as Record<string, string>)
         : fallback.cells;
+    const styles =
+      parsed.styles && typeof parsed.styles === "object"
+        ? (parsed.styles as Record<string, CellStyle>)
+        : fallback.styles;
     return {
       rows: Math.min(MAX_SHEET_ROWS, Math.max(fallback.rows, Number(parsed.rows) || fallback.rows)),
       cols: Math.min(MAX_SHEET_COLS, Math.max(fallback.cols, Number(parsed.cols) || fallback.cols)),
       cells,
+      ...(styles ? { styles } : {}),
     };
   } catch {
     return fallback;
