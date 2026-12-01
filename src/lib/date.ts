@@ -6,15 +6,27 @@ export function todayStr(date = new Date()) {
 }
 
 export const CHECKIN_CUTOFF_HOUR = 18;
+export const ATTENDANCE_EDIT_HOURS = 72;
 
-export function isCheckinOpen(date = new Date()) {
-  return date.getUTCHours() < CHECKIN_CUTOFF_HOUR;
+export function isCheckinOpen(date = new Date(), cutoffHour = CHECKIN_CUTOFF_HOUR) {
+  return date.getUTCHours() < cutoffHour;
 }
 
-export function attendanceEditable(dateStr: string, now = new Date()) {
+export function formatCutoffHour(hour: number): string {
+  const h = ((Math.trunc(hour) % 24) + 24) % 24;
+  if (h === 0) return "12:00 AM GMT";
+  if (h === 12) return "12:00 PM GMT";
+  return h > 12 ? `${h - 12}:00 PM GMT` : `${h}:00 AM GMT`;
+}
+
+export function attendanceEditable(
+  dateStr: string,
+  now = new Date(),
+  editHours = ATTENDANCE_EDIT_HOURS
+) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const endOfDay = Date.UTC(y, (m ?? 1) - 1, (d ?? 1) + 1);
-  return now.getTime() <= endOfDay + 72 * 60 * 60 * 1000;
+  return now.getTime() <= endOfDay + editHours * 60 * 60 * 1000;
 }
 
 export function daysAgoStr(days: number) {

@@ -27,7 +27,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { confirmAttendance, markAttendance } from "@/lib/actions/attendance";
 import { MonthCalendar, type CalendarRecord } from "./month-calendar";
-import { formatTrainingDays, TRAINING_DAYS } from "@/lib/date";
+import {
+  ATTENDANCE_EDIT_HOURS,
+  CHECKIN_CUTOFF_HOUR,
+  formatCutoffHour,
+  formatTrainingDays,
+  TRAINING_DAYS,
+} from "@/lib/date";
 
 export type TraineeOption = {
   id: string;
@@ -85,6 +91,8 @@ export function AttendanceClient({
   editable,
   trainingDay,
   trainingDays = TRAINING_DAYS,
+  cutoffHour = CHECKIN_CUTOFF_HOUR,
+  editHours = ATTENDANCE_EDIT_HOURS,
   trainees,
   initialRecords,
   monthRecords,
@@ -96,6 +104,8 @@ export function AttendanceClient({
   
   trainingDay: boolean;
   trainingDays?: readonly number[];
+  cutoffHour?: number;
+  editHours?: number;
   trainees: TraineeOption[];
   initialRecords: AttendanceRecord[];
   monthRecords: MonthRecord[];
@@ -212,8 +222,8 @@ export function AttendanceClient({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
           <p className="text-sm text-muted-foreground">
-            Trainees self check-in until 6pm GMT; trainers can mark or change attendance within 72
-            hours of the day.
+            Trainees self check-in until {formatCutoffHour(cutoffHour)}; trainers can mark or change
+            attendance within {editHours} hours of the day.
           </p>
         </div>
         <div className="w-full sm:w-auto">
@@ -252,7 +262,7 @@ export function AttendanceClient({
 
       {!editable ? (
         <div className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold-foreground">
-          This date is outside the 72-hour edit window — attendance for it can no longer be changed.
+          This date is outside the {editHours}-hour edit window — attendance for it can no longer be changed.
         </div>
       ) : null}
 

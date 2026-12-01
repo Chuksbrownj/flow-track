@@ -15,7 +15,7 @@ import {
   todayStr,
 } from "@/lib/date";
 import { settleAttendance } from "@/lib/attendance-settle";
-import { getTrainingDays } from "@/lib/training-days";
+import { getAttendanceSettings } from "@/lib/training-days";
 
 export const metadata = { title: "Attendance" };
 
@@ -30,7 +30,7 @@ export default async function AttendancePage({
   searchParams: Promise<{ date?: string; month?: string }>;
 }) {
   const user = await requireUser();
-  const trainingDays = await getTrainingDays();
+  const { trainingDays, cutoffHour, editHours } = await getAttendanceSettings();
 
   if (user.role === "student") {
     const { month } = await searchParams;
@@ -97,9 +97,10 @@ export default async function AttendancePage({
           records={attendanceRows.map((row) => ({ date: row.date, status: row.status }))}
           todayStatus={todayRow[0]?.status ?? null}
           deviceRegistered={!!trainee.deviceFingerprint}
-          checkinOpen={isCheckinOpen()}
+          checkinOpen={isCheckinOpen(new Date(), cutoffHour)}
           trainingDay={isTrainingDay(todayStr(), trainingDays)}
           trainingDays={trainingDays}
+          cutoffHour={cutoffHour}
         />
       </div>
     );
@@ -145,7 +146,7 @@ export default async function AttendancePage({
       .where(and(gte(attendance.date, monthStart), lte(attendance.date, monthEnd))),
   ]);
 
-  const editable = attendanceEditable(day);
+  const editable = attendanceEditable(day, new Date(), editHours);
 
   return (
     <AttendanceClient
@@ -155,6 +156,8 @@ export default async function AttendancePage({
       editable={editable}
       trainingDay={isTrainingDay(day, trainingDays)}
       trainingDays={trainingDays}
+      cutoffHour={cutoffHour}
+      editHours={editHours}
       trainees={traineeRows}
       initialRecords={recordRows.map((row) => ({
         id: row.traineeId,

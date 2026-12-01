@@ -1,4 +1,5 @@
-import { Bell, BookOpen, Building2, CalendarDays, Info, ShieldCheck } from "lucide-react";
+import { Bell, BookOpen, Building2, CalendarDays, Clock3, Info, ShieldCheck } from "lucide-react";
+import { AttendanceTimingManager } from "@/components/settings/attendance-timing-manager";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
 import { ClearNotificationsButton } from "@/components/settings/clear-notifications-button";
 import { CoursesManager } from "@/components/settings/courses-manager";
@@ -6,7 +7,7 @@ import { TrainingDaysManager } from "@/components/settings/training-days-manager
 import { requireStaff } from "@/lib/auth-guard";
 import { db } from "@/db/client";
 import { courses, notifications } from "@/db/schema";
-import { getTrainingDays } from "@/lib/training-days";
+import { getAttendanceSettings } from "@/lib/training-days";
 import { asc, count } from "drizzle-orm";
 import {
   Card,
@@ -31,11 +32,12 @@ export default async function SettingsPage() {
   const user = await requireStaff();
   const isMaster = user.role === "master_admin";
 
-  const [courseRows, trainingDays, notificationCountRows] = await Promise.all([
+  const [courseRows, attendanceSettings, notificationCountRows] = await Promise.all([
     db().select().from(courses).orderBy(asc(courses.name)),
-    getTrainingDays(),
+    getAttendanceSettings(),
     isMaster ? db().select({ value: count() }).from(notifications) : Promise.resolve([{ value: 0 }]),
   ]);
+  const { trainingDays, cutoffHour, editHours } = attendanceSettings;
   const notificationCount = notificationCountRows[0]?.value ?? 0;
 
   return (
@@ -113,6 +115,21 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <TrainingDaysManager initialDays={trainingDays} />
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Clock3 className="h-5 w-5 text-primary" />
+              Attendance Timing
+            </CardTitle>
+            <CardDescription>
+              Configure the daily trainee check-in cutoff time and how long trainers can edit past attendance.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AttendanceTimingManager initialCutoffHour={cutoffHour} initialEditHours={editHours} />
           </CardContent>
         </Card>
 

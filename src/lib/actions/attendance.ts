@@ -11,8 +11,8 @@ import { isUuid } from "@/lib/validation";
 import { clientIp } from "@/lib/rate-limit";
 import { recordTraineeChange } from "@/lib/trainee-logs";
 import { recordAudit } from "@/lib/audit";
-import { formatTrainingDays, isTrainingDay } from "@/lib/date";
-import { getTrainingDays } from "@/lib/training-days";
+import { formatCutoffHour, formatTrainingDays, isTrainingDay } from "@/lib/date";
+import { getAttendanceSettings } from "@/lib/training-days";
 import { type ActionResult as BaseActionResult } from "@/lib/actions/utils";
 
 export type ActionResult = BaseActionResult & {
@@ -63,7 +63,7 @@ export async function checkInAttendance(
     return { ok: true, error: undefined, message: "Already checked in — waiting for trainer confirmation." };
   }
 
-  const trainingDays = await getTrainingDays();
+  const { trainingDays, cutoffHour } = await getAttendanceSettings();
   if (!isTrainingDay(day, trainingDays)) {
     return {
       ok: false,
@@ -71,8 +71,11 @@ export async function checkInAttendance(
     };
   }
 
-  if (!isCheckinOpen()) {
-    return { ok: false, error: "Sign-in for today closed at 6pm GMT. Contact a trainer if you need help." };
+  if (!isCheckinOpen(new Date(), cutoffHour)) {
+    return {
+      ok: false,
+      error: `Sign-in for today closed at ${formatCutoffHour(cutoffHour)}. Contact a trainer if you need help.`,
+    };
   }
 
   const ip = await clientIp();
@@ -161,10 +164,11 @@ export async function confirmAttendance(
 
   const day = validDate(date);
 
-  if (!attendanceEditable(day)) {
+  const { editHours } = await getAttendanceSettings();
+  if (!attendanceEditable(day, new Date(), editHours)) {
     return {
       ok: false,
-      error: "Attendance for this date can no longer be changed (the 72-hour window has passed).",
+      error: `Attendance for this date can no longer be changed (the ${editHours}-hour window has passed).`,
     };
   }
 
@@ -253,10 +257,11 @@ export async function markAttendance(
 
   const day = validDate(date);
 
-  if (!attendanceEditable(day)) {
+  const { editHours } = await getAttendanceSettings();
+  if (!attendanceEditable(day, new Date(), editHours)) {
     return {
       ok: false,
-      error: "Attendance for this date can no longer be changed (the 72-hour window has passed).",
+      error: `Attendance for this date can no longer be changed (the ${editHours}-hour window has passed).`,
     };
   }
 

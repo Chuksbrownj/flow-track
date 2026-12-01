@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { checkInAttendance } from "@/lib/actions/attendance";
 import { getDeviceFingerprint } from "@/lib/device-fingerprint";
 import { MonthCalendar, type CalendarRecord } from "@/components/attendance/month-calendar";
-import { formatTrainingDays, TRAINING_DAYS } from "@/lib/date";
+import { CHECKIN_CUTOFF_HOUR, formatCutoffHour, formatTrainingDays, TRAINING_DAYS } from "@/lib/date";
 
 export function ProfileAttendance({
   month,
@@ -21,6 +21,7 @@ export function ProfileAttendance({
   checkinOpen,
   trainingDay,
   trainingDays = TRAINING_DAYS,
+  cutoffHour = CHECKIN_CUTOFF_HOUR,
 }: {
   month: string;
   records: CalendarRecord[];
@@ -31,6 +32,7 @@ export function ProfileAttendance({
   
   trainingDay: boolean;
   trainingDays?: readonly number[];
+  cutoffHour?: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -111,7 +113,7 @@ export function ProfileAttendance({
                     : todayStatus
                       ? "Check-in recorded for today."
                       : !checkinOpen
-                        ? "Sign-in for today closed at 6pm GMT. Contact a trainer if you need help."
+                        ? `Sign-in for today closed at ${formatCutoffHour(cutoffHour)}. Contact a trainer if you need help.`
                         : showPasswordPrompt
                           ? "Sign in with your account password to register this device."
                           : "Checking in from this device..."}
@@ -169,7 +171,7 @@ export function ProfileAttendance({
                         ? "Checked in"
                         : checkinOpen
                           ? "Check in"
-                          : "Closed at 6pm GMT"}
+                          : `Closed at ${formatCutoffHour(cutoffHour)}`}
                 </Button>
               )}
             </div>

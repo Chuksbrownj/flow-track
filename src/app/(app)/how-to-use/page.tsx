@@ -12,8 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatTrainingDays } from "@/lib/date";
-import { getTrainingDays } from "@/lib/training-days";
+import { formatCutoffHour, formatTrainingDays } from "@/lib/date";
+import { getAttendanceSettings } from "@/lib/training-days";
 
 export const metadata = { title: "How to Use" };
 
@@ -51,7 +51,9 @@ function Item({ children }: { children: React.ReactNode }) {
 export default async function HowToUsePage() {
   const user = await requireStaff();
   const isMaster = user.role === "master_admin";
-  const trainingDaysLabel = formatTrainingDays(await getTrainingDays());
+  const { trainingDays, cutoffHour, editHours } = await getAttendanceSettings();
+  const trainingDaysLabel = formatTrainingDays(trainingDays);
+  const cutoffLabel = formatCutoffHour(cutoffHour);
 
   return (
     <div className="space-y-6">
@@ -74,7 +76,7 @@ export default async function HowToUsePage() {
         <Section icon={ClipboardCheck} title="Attendance">
           <ul className="space-y-2">
             <Item>
-              Active training days are currently <strong>{trainingDaysLabel}</strong>. Any admin can update the training days of the week anytime in <strong>Settings → Training Days</strong>.
+              Active training days are currently <strong>{trainingDaysLabel}</strong> (check-in closes at <strong>{cutoffLabel}</strong>). Any admin can update training days and timing anytime in <strong>Settings</strong>.
             </Item>
             <Item>Students self check-in on training days. Their submissions appear as <strong>Pending</strong>.</Item>
             <Item>Open Attendance → confirm or reject each pending check-in, or mark any student present/absent manually.</Item>
@@ -154,8 +156,8 @@ export default async function HowToUsePage() {
             ask the master admin to reset it from Staff.
           </p>
           <p>
-            <strong>Attendance can&apos;t be changed?</strong> Records are editable for 72 hours after
-            the day; older days are locked.
+            <strong>Attendance can&apos;t be changed?</strong> Records are editable for {editHours} hours after
+            the day (configurable in Settings); older days are locked.
           </p>
           <p>
             <strong>Change your password</strong> any time from Settings.
