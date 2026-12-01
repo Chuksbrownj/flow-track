@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { deleteSession } from "@/lib/actions/schedule";
-import { formatDay, formatMonth, formatTime, todayStr } from "@/lib/date";
+import { formatDay, formatMonth, formatTime, formatTrainingDays, todayStr, TRAINING_DAYS } from "@/lib/date";
 import { ScheduleForm, type SessionRow } from "./schedule-form";
 
 function byDateTime(a: SessionRow, b: SessionRow) {
@@ -97,9 +97,11 @@ function SessionCard({
 export function ScheduleClient({
   initialSessions,
   readOnly = false,
+  trainingDays = TRAINING_DAYS,
 }: {
   initialSessions: SessionRow[];
   readOnly?: boolean;
+  trainingDays?: readonly number[];
 }) {
   const router = useRouter();
   const sessions = initialSessions;
@@ -139,7 +141,7 @@ export function ScheduleClient({
           <h1 className="text-2xl font-semibold text-on-surface">Training Schedule</h1>
           <p className="text-sm text-muted-foreground">
             {readOnly
-              ? "Training days are Mondays, Wednesdays and Fridays."
+              ? `Training days are ${formatTrainingDays(trainingDays)}.`
               : "Plan and manage training sessions."}
           </p>
         </div>

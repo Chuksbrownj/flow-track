@@ -29,6 +29,7 @@ export type AuditAction =
   | "suspend_confirmed"
   | "suspend_rejected"
   | "course_added"
+  | "training_days_updated"
   | "ticket_resolved"
   | "ticket_reopened";
 
@@ -42,6 +43,7 @@ export type AuditEntityType =
   | "profile"
   | "auth"
   | "course"
+  | "settings"
   | "support";
 
 export type AuditLogRow = {
@@ -124,6 +126,7 @@ const ENTITY_LABELS: Record<AuditEntityType, string> = {
   profile: "Profile",
   auth: "Account",
   course: "Course",
+  settings: "Settings",
   support: "Support ticket",
 };
 
@@ -154,6 +157,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   suspend_confirmed: "confirmed suspension",
   suspend_rejected: "rejected suspension request",
   course_added: "added course",
+  training_days_updated: "updated training days",
   ticket_resolved: "resolved",
   ticket_reopened: "reopened",
 };

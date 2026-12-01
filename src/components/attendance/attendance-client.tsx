@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { confirmAttendance, markAttendance } from "@/lib/actions/attendance";
 import { MonthCalendar, type CalendarRecord } from "./month-calendar";
+import { formatTrainingDays, TRAINING_DAYS } from "@/lib/date";
 
 export type TraineeOption = {
   id: string;
@@ -83,6 +84,7 @@ export function AttendanceClient({
   month,
   editable,
   trainingDay,
+  trainingDays = TRAINING_DAYS,
   trainees,
   initialRecords,
   monthRecords,
@@ -93,6 +95,7 @@ export function AttendanceClient({
   editable: boolean;
   
   trainingDay: boolean;
+  trainingDays?: readonly number[];
   trainees: TraineeOption[];
   initialRecords: AttendanceRecord[];
   monthRecords: MonthRecord[];
@@ -241,8 +244,8 @@ export function AttendanceClient({
         <div className="flex items-start gap-2 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold-foreground">
           <CalendarX2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            {date} is not a training day. Attendance is only taken on Mondays, Wednesdays and
-            Fridays — records for other days are not counted.
+            {date} is not a training day. Attendance is only taken on {formatTrainingDays(trainingDays)} —
+            records for other days are not counted.
           </span>
         </div>
       ) : null}
@@ -476,6 +479,7 @@ export function AttendanceClient({
               query={{ date }}
               selectedDate={date}
               onSelectDay={changeDate}
+              trainingDays={trainingDays}
             />
           </CardContent>
         </Card>
@@ -570,6 +574,7 @@ export function AttendanceClient({
               records={selectedTraineeCalendar}
               mode="trainee"
               query={{ date }}
+              trainingDays={trainingDays}
             />
           </CardContent>
         </Card>

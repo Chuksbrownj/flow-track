@@ -1,9 +1,11 @@
-import { BookOpen, Building2, Info, ShieldCheck } from "lucide-react";
+import { BookOpen, Building2, CalendarDays, Info, ShieldCheck } from "lucide-react";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
 import { CoursesManager } from "@/components/settings/courses-manager";
+import { TrainingDaysManager } from "@/components/settings/training-days-manager";
 import { requireStaff } from "@/lib/auth-guard";
 import { db } from "@/db/client";
 import { courses } from "@/db/schema";
+import { getTrainingDays } from "@/lib/training-days";
 import { asc } from "drizzle-orm";
 import {
   Card,
@@ -28,7 +30,10 @@ export default async function SettingsPage() {
   const user = await requireStaff();
   const isMaster = user.role === "master_admin";
 
-  const courseRows = await db().select().from(courses).orderBy(asc(courses.name));
+  const [courseRows, trainingDays] = await Promise.all([
+    db().select().from(courses).orderBy(asc(courses.name)),
+    getTrainingDays(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -90,6 +95,21 @@ export default async function SettingsPage() {
                 active: course.active,
               }))}
             />
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarDays className="h-5 w-5 text-primary" />
+              Training Days
+            </CardTitle>
+            <CardDescription>
+              Choose which days of the week count as training days for attendance check-in, auto-absence settlement, and the attendance calendar.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <TrainingDaysManager initialDays={trainingDays} />
           </CardContent>
         </Card>
 

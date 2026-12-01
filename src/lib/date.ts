@@ -23,13 +23,39 @@ export function daysAgoStr(days: number) {
 
 export const TRAINING_DAYS = [1, 3, 5] as const;
 
-export function isTrainingDay(value: Date | string): boolean {
+const WEEKDAY_PLURAL = [
+  "Sundays",
+  "Mondays",
+  "Tuesdays",
+  "Wednesdays",
+  "Thursdays",
+  "Fridays",
+  "Saturdays",
+] as const;
+
+export function isTrainingDay(
+  value: Date | string,
+  trainingDays: readonly number[] = TRAINING_DAYS
+): boolean {
   const date = typeof value === "string" ? new Date(`${value}T00:00:00.000Z`) : value;
-  return (TRAINING_DAYS as readonly number[]).includes(date.getUTCDay());
+  return trainingDays.includes(date.getUTCDay());
 }
 
-export function isTodayTrainingDay(now = new Date()): boolean {
-  return isTrainingDay(now);
+export function isTodayTrainingDay(
+  now = new Date(),
+  trainingDays: readonly number[] = TRAINING_DAYS
+): boolean {
+  return isTrainingDay(now, trainingDays);
+}
+
+export function formatTrainingDays(days: readonly number[]): string {
+  const unique = Array.from(
+    new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))
+  ).sort((a, b) => (a === 0 ? 7 : a) - (b === 0 ? 7 : b));
+  const names = unique.map((d) => WEEKDAY_PLURAL[d]);
+  if (names.length === 0) return "no days";
+  if (names.length === 1) return names[0]!;
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 export function weekKey(date: Date | string = new Date()): string {

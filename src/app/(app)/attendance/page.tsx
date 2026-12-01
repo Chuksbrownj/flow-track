@@ -15,6 +15,7 @@ import {
   todayStr,
 } from "@/lib/date";
 import { settleAttendance } from "@/lib/attendance-settle";
+import { getTrainingDays } from "@/lib/training-days";
 
 export const metadata = { title: "Attendance" };
 
@@ -29,6 +30,7 @@ export default async function AttendancePage({
   searchParams: Promise<{ date?: string; month?: string }>;
 }) {
   const user = await requireUser();
+  const trainingDays = await getTrainingDays();
 
   if (user.role === "student") {
     const { month } = await searchParams;
@@ -96,7 +98,8 @@ export default async function AttendancePage({
           todayStatus={todayRow[0]?.status ?? null}
           deviceRegistered={!!trainee.deviceFingerprint}
           checkinOpen={isCheckinOpen()}
-          trainingDay={isTrainingDay(todayStr())}
+          trainingDay={isTrainingDay(todayStr(), trainingDays)}
+          trainingDays={trainingDays}
         />
       </div>
     );
@@ -150,7 +153,8 @@ export default async function AttendancePage({
       date={day}
       month={monthParam}
       editable={editable}
-      trainingDay={isTrainingDay(day)}
+      trainingDay={isTrainingDay(day, trainingDays)}
+      trainingDays={trainingDays}
       trainees={traineeRows}
       initialRecords={recordRows.map((row) => ({
         id: row.traineeId,

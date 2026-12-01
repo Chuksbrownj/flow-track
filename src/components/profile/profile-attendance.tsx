@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { checkInAttendance } from "@/lib/actions/attendance";
 import { getDeviceFingerprint } from "@/lib/device-fingerprint";
 import { MonthCalendar, type CalendarRecord } from "@/components/attendance/month-calendar";
+import { formatTrainingDays, TRAINING_DAYS } from "@/lib/date";
 
 export function ProfileAttendance({
   month,
@@ -19,6 +20,7 @@ export function ProfileAttendance({
   deviceRegistered,
   checkinOpen,
   trainingDay,
+  trainingDays = TRAINING_DAYS,
 }: {
   month: string;
   records: CalendarRecord[];
@@ -28,6 +30,7 @@ export function ProfileAttendance({
   checkinOpen: boolean;
   
   trainingDay: boolean;
+  trainingDays?: readonly number[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -104,7 +107,7 @@ export function ProfileAttendance({
                 <p className="text-sm font-medium">Today</p>
                 <p className="text-xs text-muted-foreground">
                   {!trainingDay
-                    ? "Today is not a training day. Attendance is taken on Mondays, Wednesdays and Fridays."
+                    ? `Today is not a training day. Attendance is taken on ${formatTrainingDays(trainingDays)}.`
                     : todayStatus
                       ? "Check-in recorded for today."
                       : !checkinOpen
@@ -176,7 +179,7 @@ export function ProfileAttendance({
           </div>
         </div>
 
-        <MonthCalendar month={month} records={records} mode="trainee" />
+        <MonthCalendar month={month} records={records} mode="trainee" trainingDays={trainingDays} />
       </CardContent>
     </Card>
   );

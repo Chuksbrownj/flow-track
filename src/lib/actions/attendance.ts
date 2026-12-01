@@ -11,7 +11,8 @@ import { isUuid } from "@/lib/validation";
 import { clientIp } from "@/lib/rate-limit";
 import { recordTraineeChange } from "@/lib/trainee-logs";
 import { recordAudit } from "@/lib/audit";
-import { isTrainingDay } from "@/lib/date";
+import { formatTrainingDays, isTrainingDay } from "@/lib/date";
+import { getTrainingDays } from "@/lib/training-days";
 import { type ActionResult as BaseActionResult } from "@/lib/actions/utils";
 
 export type ActionResult = BaseActionResult & {
@@ -62,10 +63,11 @@ export async function checkInAttendance(
     return { ok: true, error: undefined, message: "Already checked in — waiting for trainer confirmation." };
   }
 
-  if (!isTrainingDay(day)) {
+  const trainingDays = await getTrainingDays();
+  if (!isTrainingDay(day, trainingDays)) {
     return {
       ok: false,
-      error: "Today is not a training day. Attendance is taken on Mondays, Wednesdays and Fridays.",
+      error: `Today is not a training day. Attendance is taken on ${formatTrainingDays(trainingDays)}.`,
     };
   }
 

@@ -39,6 +39,7 @@ export function MonthCalendar({
   query = {},
   selectedDate,
   onSelectDay,
+  trainingDays,
 }: {
   month: string;
   records: CalendarRecord[];
@@ -46,6 +47,7 @@ export function MonthCalendar({
   query?: Record<string, string | undefined>;
   selectedDate?: string | null;
   onSelectDay?: (date: string) => void;
+  trainingDays?: readonly number[];
 }) {
   const router = useRouter();
   const cells = useMemo(() => gridFor(month), [month]);
@@ -106,7 +108,7 @@ export function MonthCalendar({
           const isSelected = selectedDate === date;
           const isToday = date === todayStr;
 
-          const training = isTrainingDay(date);
+          const training = isTrainingDay(date, trainingDays);
 
           if (mode === "trainee") {
             const status =

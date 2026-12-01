@@ -2,6 +2,7 @@ import { and, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { attendance, trainees } from "@/db/schema";
 import { currentMonth, daysAgoStr, isCheckinOpen, isTrainingDay, todayStr } from "@/lib/date";
+import { getTrainingDays } from "@/lib/training-days";
 
 let _settled = false;
 
@@ -17,6 +18,7 @@ export async function settleAttendance() {
     .where(and(eq(attendance.status, "pending"), lt(attendance.date, daysAgoStr(3))));
 
   const closedDays: string[] = [];
+  const trainingDays = await getTrainingDays();
   const [y, m] = currentMonth().split("-").map(Number);
   const cursor = new Date(Date.UTC(y, (m ?? 1) - 1, 1));
   const end = new Date(`${yesterday}T00:00:00.000Z`);
@@ -24,10 +26,10 @@ export async function settleAttendance() {
     const day = `${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, "0")}-${String(
       cursor.getUTCDate()
     ).padStart(2, "0")}`;
-    if (isTrainingDay(day)) closedDays.push(day);
+    if (isTrainingDay(day, trainingDays)) closedDays.push(day);
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
-  if (!isCheckinOpen() && isTrainingDay(today)) closedDays.push(today);
+  if (!isCheckinOpen() && isTrainingDay(today, trainingDays)) closedDays.push(today);
 
   if (closedDays.length === 0) return;
 

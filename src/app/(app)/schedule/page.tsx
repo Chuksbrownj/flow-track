@@ -3,12 +3,14 @@ import { ScheduleClient } from "@/components/schedule/schedule-client";
 import { requireUser } from "@/lib/auth-guard";
 import { db } from "@/db/client";
 import { trainingSchedule } from "@/db/schema";
+import { getTrainingDays } from "@/lib/training-days";
 
 export const metadata = { title: "Training Schedule" };
 
 export default async function SchedulePage() {
   const user = await requireUser();
   const readOnly = user.role === "student";
+  const trainingDays = await getTrainingDays();
 
   const rows = await db()
     .select()
@@ -25,5 +27,5 @@ export default async function SchedulePage() {
     description: session.description,
   }));
 
-  return <ScheduleClient initialSessions={sessions} readOnly={readOnly} />;
+  return <ScheduleClient initialSessions={sessions} readOnly={readOnly} trainingDays={trainingDays} />;
 }
