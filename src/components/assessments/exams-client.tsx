@@ -129,6 +129,7 @@ export type ExamListItem = {
   opensAt: string | null;
   closesAt: string | null;
   createdBy: string | null;
+  canEditQuestions: boolean;
   questionCount: number;
   questions: QuestionRow[];
   submissions: SubmissionRow[];
@@ -330,19 +331,23 @@ export function ExamsClient({
                       </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <UploadQuestionsButton
-                        busy={busy}
-                        onFile={(file) => previewForExam(exam, file)}
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() => setAddQuestionTarget(exam)}
-                      >
-                        <Plus className="h-4 w-4" />
-                        Add question
-                      </Button>
+                      {exam.canEditQuestions ? (
+                        <>
+                          <UploadQuestionsButton
+                            busy={busy}
+                            onFile={(file) => previewForExam(exam, file)}
+                          />
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-1.5"
+                            onClick={() => setAddQuestionTarget(exam)}
+                          >
+                            <Plus className="h-4 w-4" />
+                            Add question
+                          </Button>
+                        </>
+                      ) : null}
                       <Button
                         variant="outline"
                         size="sm"
@@ -1131,7 +1136,7 @@ function SavedQuestionsPreviewDialog({
 }) {
   const questions = exam.questions;
 
-  const canEdit = exam.status === "draft";
+  const canEdit = exam.status === "draft" && exam.canEditQuestions;
   const typeLabel = (type: QuestionRow["type"]) =>
     type === "written"
       ? "Written"

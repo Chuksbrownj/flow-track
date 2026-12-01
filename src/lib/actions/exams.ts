@@ -96,7 +96,8 @@ function percentOf(score: number | null, totalPoints: number): number | null {
 
 async function canManageExam(
   examId: string,
-  staff: { id: string; role: UserRole }
+  staff: { id: string; role: UserRole },
+  options?: { requireQuestionEdit?: boolean }
 ) {
   const [exam] = await db()
     .select()
@@ -104,8 +105,8 @@ async function canManageExam(
     .where(and(eq(exams.id, examId), isNull(exams.deletedAt)))
     .limit(1);
   if (!exam) return { exam: null as null, error: "Exam not found." };
-  if (staff.role === "admin" && exam.createdById !== staff.id) {
-    return { exam: null as null, error: "You can only manage exams you created." };
+  if (options?.requireQuestionEdit && staff.role === "admin" && exam.createdById !== staff.id) {
+    return { exam: null as null, error: "You can only edit questions on exams you created." };
   }
   return { exam, error: null as null };
 }
@@ -205,7 +206,7 @@ export async function importQuestions(
 ): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(examId)) return { ok: false, error: "Exam not found." };
-  const { exam, error } = await canManageExam(examId, staff);
+  const { exam, error } = await canManageExam(examId, staff, { requireQuestionEdit: true });
   if (!exam) return { ok: false, error: error ?? "Cannot manage this exam." };
 
   const validated = validateImportedQuestions(questions);
@@ -326,7 +327,7 @@ export async function addExamQuestion(
 ): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(examId)) return { ok: false, error: "Exam not found." };
-  const { exam, error } = await canManageExam(examId, staff);
+  const { exam, error } = await canManageExam(examId, staff, { requireQuestionEdit: true });
   if (!exam) return { ok: false, error: error ?? "Cannot manage this exam." };
 
   const parsed = parseQuestionForm(formData);
@@ -367,7 +368,7 @@ export async function updateExamQuestion(
 ): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(examId) || !isUuid(questionId)) return { ok: false, error: "Question not found." };
-  const { exam, error } = await canManageExam(examId, staff);
+  const { exam, error } = await canManageExam(examId, staff, { requireQuestionEdit: true });
   if (!exam) return { ok: false, error: error ?? "Cannot manage this exam." };
 
   const [question] = await db()
@@ -454,7 +455,7 @@ export async function updateExamDetails(examId: string, formData: FormData): Pro
 export async function deleteExamQuestion(examId: string, questionId: string): Promise<ActionResult> {
   const staff = await requireStaff();
   if (!isUuid(examId) || !isUuid(questionId)) return { ok: false, error: "Question not found." };
-  const { exam, error } = await canManageExam(examId, staff);
+  const { exam, error } = await canManageExam(examId, staff, { requireQuestionEdit: true });
   if (!exam) return { ok: false, error: error ?? "Cannot manage this exam." };
 
   const [question] = await db()
@@ -1124,9 +1125,6 @@ export async function gradeWritten(
     .where(and(eq(exams.id, submission.examId), isNull(exams.deletedAt)))
     .limit(1);
   if (!exam) return { ok: false, error: "Exam not found." };
-  if (staff.role === "admin" && exam.createdById !== staff.id) {
-    return { ok: false, error: "You can only grade exams you created." };
-  }
 
   const writtenQuestions = await db()
     .select()
@@ -1209,9 +1207,6 @@ export async function overrideSubmission(submissionId: string): Promise<ActionRe
   if (!exam) return { ok: false, error: "Exam not found." };
   if (!isExamOpen(exam)) {
     return { ok: false, error: "You can only override while the exam window is still open." };
-  }
-  if (staff.role === "admin" && exam.createdById !== staff.id) {
-    return { ok: false, error: "You can only override exams you created." };
   }
 
   const now = new Date();

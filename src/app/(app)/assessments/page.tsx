@@ -118,21 +118,14 @@ export default async function AssessmentsPage({
   const { tab } = await searchParams;
   const staffId = user.id ?? "";
   const isAdmin = user.role === "master_admin";
-  const examWhere = isAdmin ? undefined : eq(exams.createdById, staffId);
 
   const [examRows, questionCountRows, questionRows, submissionRows, traineeRows, staffRows, writtenRows, courseList] =
     await Promise.all([
-      examWhere
-        ? database
-            .select()
-            .from(exams)
-            .where(and(examWhere, isNull(exams.deletedAt)))
-            .orderBy(desc(exams.createdAt))
-        : database
-            .select()
-            .from(exams)
-            .where(isNull(exams.deletedAt))
-            .orderBy(desc(exams.createdAt)),
+      database
+        .select()
+        .from(exams)
+        .where(isNull(exams.deletedAt))
+        .orderBy(desc(exams.createdAt)),
       database
         .select({ examId: examQuestions.examId, value: count() })
         .from(examQuestions)
@@ -211,6 +204,7 @@ export default async function AssessmentsPage({
       opensAt: exam.opensAt?.toISOString() ?? null,
       closesAt: exam.closesAt?.toISOString() ?? null,
       createdBy: exam.createdById ? staffName.get(exam.createdById) ?? null : null,
+      canEditQuestions: isAdmin || exam.createdById === staffId,
       questionCount: questionCountByExam.get(exam.id) ?? 0,
       questions: (questionsByExam.get(exam.id) ?? []).map((question) => ({
         id: question.id,
