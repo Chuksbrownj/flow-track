@@ -12,6 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatTrainingDays } from "@/lib/date";
+import { getTrainingDays } from "@/lib/training-days";
 
 export const metadata = { title: "How to Use" };
 
@@ -49,6 +51,7 @@ function Item({ children }: { children: React.ReactNode }) {
 export default async function HowToUsePage() {
   const user = await requireStaff();
   const isMaster = user.role === "master_admin";
+  const trainingDaysLabel = formatTrainingDays(await getTrainingDays());
 
   return (
     <div className="space-y-6">
@@ -62,14 +65,17 @@ export default async function HowToUsePage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Section icon={LayoutDashboard} title="Getting around">
           <ul className="space-y-2">
-            <Item>Use the menu on the left to move between modules. On a phone, open it with the menu button at the top.</Item>
+            <Item>Use the grouped sidebar on the left to move between modules (you can collapse or expand it anytime from the top bar). On a phone, open it with the menu button at the top.</Item>
             <Item>Your course badge appears next to the page title — that is the course you manage as a trainer.</Item>
-            <Item>Use the theme toggle (top right) to switch between light and dark mode.</Item>
+            <Item>Use the theme toggle (top right) to switch between light and dark mode. Trainees can also clear their own notifications from the bell menu.</Item>
           </ul>
         </Section>
 
-        <Section icon={ClipboardCheck} title="Attendance (Mon / Wed / Fri)">
+        <Section icon={ClipboardCheck} title="Attendance">
           <ul className="space-y-2">
+            <Item>
+              Active training days are currently <strong>{trainingDaysLabel}</strong>. Any admin can update the training days of the week anytime in <strong>Settings → Training Days</strong>.
+            </Item>
             <Item>Students self check-in on training days. Their submissions appear as <strong>Pending</strong>.</Item>
             <Item>Open Attendance → confirm or reject each pending check-in, or mark any student present/absent manually.</Item>
             <Item>Anyone not marked present by the end of a training day is automatically marked absent.</Item>
@@ -84,17 +90,17 @@ export default async function HowToUsePage() {
 
         <Section icon={FileQuestion} title="Exams — how to use">
           <ul className="space-y-2">
-            <Item>Assessments → Exams: create a draft exam, then add questions one by one or upload a CSV, Excel, PDF, Word, Markdown or HTML file. Review the parsed questions (search, filter, edit, remove) before importing them.</Item>
+            <Item>Assessments → Exams: create a draft exam (with an optional <strong>Start date &amp; time</strong> that automatically sets the closing time from the duration and remains editable before it starts), then add questions one by one or upload a CSV, Excel, PDF, Word, Markdown or HTML file.</Item>
+            <Item>All admins can view, open, close, monitor, and grade exams created by other admins, while only the creator or master admin can add, edit, or delete questions.</Item>
             <Item>Preview shows the saved questions with their answer key anytime — while the exam is still a draft you can edit them from the preview; once it has started they are locked.</Item>
-            <Item>Opening an exam asks for a closing time and notifies trainees. Exams run in full-screen: pressing Escape more than twice, or pressing Escape (leaving full-screen) and not returning within 10 seconds, auto-submits the exam. Trainees can stay on the screen for the full exam time — the 10-second clock only runs while they are out of full-screen.</Item>
-            <Item>The Trainees button lists who is taking the exam. If a trainee&apos;s exam was auto-submitted, use Reopen next to their name to let them resume where they left off while the exam is still open.</Item>
-            <Item>After submissions, grade written answers (Grade written), then Close the exam. A closed exam can be reopened if it was closed by mistake.</Item>
+            <Item>Opening an exam notifies trainees. Exams run in full-screen: refreshing the page continues from where the trainee stopped, while pressing Escape more than twice or leaving full-screen for more than 10 seconds auto-submits the exam.</Item>
+            <Item><strong>Trainees</strong> shows only trainees currently taking the exam (in progress). <strong>Results</strong> lets you search trainees by name or registration number, open Excel/Spreadsheet answer sheets in full-screen, grade written answers, and reopen an attempt while the exam is still open.</Item>
           </ul>
         </Section>
 
         <Section icon={Users} title="Trainees & suspensions">
           <ul className="space-y-2">
-            <Item>Approve new registrations in Trainees.</Item>
+            <Item>Approve new registrations in Trainees, and click any row on desktop to inspect trainee details side-by-side.</Item>
             <Item>
               As an admin you can <strong>request</strong> a suspension — a master admin must confirm it before it takes effect.
             </Item>
@@ -110,19 +116,17 @@ export default async function HowToUsePage() {
         {isMaster ? (
           <Section icon={ShieldCheck} title="Master admin extras">
             <ul className="space-y-2">
-              <Item>Promote any admin to master admin (Staff page).</Item>
-              <Item>Confirm or reject suspension requests (Trainees page).</Item>
-              <Item>Restore dormant accounts and permanently delete accounts.</Item>
+              <Item>Promote any admin to master admin (Staff page) and change an admin&apos;s course assignment.</Item>
+              <Item>Confirm or reject suspension requests, restore dormant accounts, and permanently delete accounts (Trainees page).</Item>
               <Item>See the full audit log (Audit log page) — every action by students, admins and master admins.</Item>
-              <Item>Add new courses (Settings) — they automatically appear as score sheet tabs and exam topics.</Item>
-              <Item>Change an admin&apos;s course assignment after their self-selection (Staff page).</Item>
+              <Item>Add new courses and clear all trainee notifications from the database (Settings page).</Item>
             </ul>
           </Section>
         ) : (
           <Section icon={UserCircle} title="As an admin (trainer)">
             <ul className="space-y-2">
               <Item>You picked your course on first login — it&apos;s locked. Ask the master admin to change it.</Item>
-              <Item>You can manage attendance, enter scores and create exams for your course, and run the training schedule.</Item>
+              <Item>You can manage attendance, configure training days, enter scores, manage exams, and run the training schedule.</Item>
               <Item>The audit log shows you student actions; the master admin sees everything.</Item>
             </ul>
           </Section>

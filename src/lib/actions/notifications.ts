@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { notifications } from "@/db/schema";
-import { requireUser } from "@/lib/auth-guard";
+import { recordAudit } from "@/lib/audit";
+import { requireMasterAdmin, requireUser } from "@/lib/auth-guard";
 import { isUuid } from "@/lib/validation";
 
 export type NotificationRow = {
@@ -62,4 +63,37 @@ export async function markAllNotificationsRead(): Promise<{ ok: boolean }> {
     .where(eq(notifications.userId, user.id ?? ""));
   revalidatePath("/notifications");
   return { ok: true };
+}
+
+export async function clearMyNotifications(): Promise<{ ok: boolean }> {
+  const user = await requireUser();
+  await db()
+    .delete(notifications)
+    .where(eq(notifications.userId, user.id ?? ""));
+  revalidatePath("/notifications");
+  revalidatePath("/portal");
+  return { ok: true };
+}
+
+export async function clearAllNotifications(): Promise<{ ok: boolean; error?: string; message?: string }> {
+  const admin = await requireMasterAdmin();
+  try {
+    await db().delete(notifications);
+  } catch {
+    return { ok: false, error: "Could not clear notifications. Try again." };
+  }
+
+  await recordAudit({
+    actorId: admin.id,
+    actorName: admin.name ?? null,
+    actorRole: "master_admin",
+    action: "deleted",
+    entityType: "settings",
+    summary: "Cleared all notifications from database",
+  });
+
+  revalidatePath("/settings");
+  revalidatePath("/notifications");
+  revalidatePath("/portal");
+  return { ok: true, message: "All notifications cleared from the database." };
 }

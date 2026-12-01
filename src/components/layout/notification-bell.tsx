@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ChevronRight } from "lucide-react";
+import { Bell, CheckCheck, ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  clearMyNotifications,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -74,7 +75,16 @@ export function NotificationBell({ count, variant }: NotificationBellProps) {
     });
   }
 
+  function clearAll() {
+    startTransition(async () => {
+      await clearMyNotifications();
+      setNotifications([]);
+      router.refresh();
+    });
+  }
+
   const hasUnread = notifications?.some((row) => !row.read) ?? false;
+  const hasNotifications = (notifications?.length ?? 0) > 0;
   const label =
     variant === "notifications"
       ? `Notifications${count > 0 ? ` (${count} unread)` : ""}`
@@ -103,17 +113,33 @@ export function NotificationBell({ count, variant }: NotificationBellProps) {
           <span className="text-sm font-semibold">
             {variant === "notifications" ? "Notifications" : "Open tickets"}
           </span>
-          {variant === "notifications" && hasUnread ? (
-            <Button
-              variant="ghost"
-              size="xs"
-              type="button"
-              onClick={markAll}
-              className="gap-1 text-xs text-muted-foreground"
-            >
-              <CheckCheck className="h-3.5 w-3.5" />
-              Mark all read
-            </Button>
+          {variant === "notifications" && (hasUnread || hasNotifications) ? (
+            <div className="flex items-center gap-1">
+              {hasUnread ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  type="button"
+                  onClick={markAll}
+                  className="gap-1 text-xs text-muted-foreground"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  Mark all read
+                </Button>
+              ) : null}
+              {hasNotifications ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  type="button"
+                  onClick={clearAll}
+                  className="gap-1 text-xs text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear all
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <div className="border-t border-border">

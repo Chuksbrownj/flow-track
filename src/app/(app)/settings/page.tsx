@@ -1,12 +1,13 @@
-import { BookOpen, Building2, CalendarDays, Info, ShieldCheck } from "lucide-react";
+import { Bell, BookOpen, Building2, CalendarDays, Info, ShieldCheck } from "lucide-react";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
+import { ClearNotificationsButton } from "@/components/settings/clear-notifications-button";
 import { CoursesManager } from "@/components/settings/courses-manager";
 import { TrainingDaysManager } from "@/components/settings/training-days-manager";
 import { requireStaff } from "@/lib/auth-guard";
 import { db } from "@/db/client";
-import { courses } from "@/db/schema";
+import { courses, notifications } from "@/db/schema";
 import { getTrainingDays } from "@/lib/training-days";
-import { asc } from "drizzle-orm";
+import { asc, count } from "drizzle-orm";
 import {
   Card,
   CardContent,
@@ -30,10 +31,12 @@ export default async function SettingsPage() {
   const user = await requireStaff();
   const isMaster = user.role === "master_admin";
 
-  const [courseRows, trainingDays] = await Promise.all([
+  const [courseRows, trainingDays, notificationCountRows] = await Promise.all([
     db().select().from(courses).orderBy(asc(courses.name)),
     getTrainingDays(),
+    isMaster ? db().select({ value: count() }).from(notifications) : Promise.resolve([{ value: 0 }]),
   ]);
+  const notificationCount = notificationCountRows[0]?.value ?? 0;
 
   return (
     <div className="space-y-6">
@@ -112,6 +115,23 @@ export default async function SettingsPage() {
             <TrainingDaysManager initialDays={trainingDays} />
           </CardContent>
         </Card>
+
+        {isMaster ? (
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Bell className="h-5 w-5 text-primary" />
+                Notifications
+              </CardTitle>
+              <CardDescription>
+                Clear all trainee notifications stored in the database.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ClearNotificationsButton totalCount={notificationCount} />
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card className="lg:col-span-2">
           <CardHeader>
