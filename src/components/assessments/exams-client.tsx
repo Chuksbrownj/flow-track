@@ -203,6 +203,7 @@ export function ExamsClient({
   const [previewSavedTarget, setPreviewSavedTarget] = useState<ExamListItem | null>(null);
   const [traineesTarget, setTraineesTarget] = useState<ExamListItem | null>(null);
   const [traineeSearch, setTraineeSearch] = useState("");
+  const [nowMs] = useState(() => Date.now());
   const [sheetPreviewTarget, setSheetPreviewTarget] = useState<{
     traineeName: string;
     questionNumber: number;
@@ -325,7 +326,7 @@ export function ExamsClient({
             const expanded = expandedId === exam.id;
             const expired =
               exam.status === "open" && exam.closesAt
-                ? new Date(exam.closesAt).getTime() < Date.now()
+                ? new Date(exam.closesAt).getTime() < nowMs
                 : false;
             return (
               <Card key={exam.id}>
@@ -2441,8 +2442,9 @@ function QuestionForm({
 }
 
 function OpenExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (closesAt: string) => void }) {
+  const [nowMs] = useState(() => Date.now());
   const scheduledStartMs = exam.opensAt ? new Date(exam.opensAt).getTime() : null;
-  const hasFutureStart = scheduledStartMs !== null && scheduledStartMs > Date.now();
+  const hasFutureStart = scheduledStartMs !== null && scheduledStartMs > nowMs;
   const defaultCloseIso = hasFutureStart
     ? new Date(scheduledStartMs + exam.durationMinutes * 60_000).toISOString()
     : exam.closesAt;
@@ -2486,9 +2488,10 @@ function OpenExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (close
 }
 
 function EditExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (formData: FormData) => void }) {
+  const [nowMs] = useState(() => Date.now());
   const scheduleLocked =
     exam.opensAt !== null &&
-    Date.now() >= new Date(exam.opensAt).getTime() &&
+    nowMs >= new Date(exam.opensAt).getTime() &&
     exam.status !== "draft";
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -15,7 +15,7 @@ export function Sidebar({
   userName?: string;
   userRole?: string;
 }) {
-  const { collapsed, collapse } = useSidebar();
+  const { collapsed } = useSidebar();
   const initials = (userName || "User")
     .split(" ")
     .filter(Boolean)
