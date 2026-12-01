@@ -6,7 +6,7 @@ import { CourseSelectBanner } from "@/components/dashboard/course-select";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { db } from "@/db/client";
-import { assessmentScores, attendance, trainees, trainingSchedule } from "@/db/schema";
+import { assessmentScores, attendance, trainees, trainingSchedule, users } from "@/db/schema";
 import { daysAgoStr, formatMonth, formatDay, formatTime, formatLongDate, todayStr } from "@/lib/date";
 import { settleAttendance } from "@/lib/attendance-settle";
 import { listCourseNames } from "@/lib/courses";
@@ -31,9 +31,8 @@ export default async function DashboardPage() {
   const isStaff = user.role === "admin" || user.role === "master_admin";
 
   const courseNames = await listCourseNames();
-  const needsCourse = isStaff && !user.topic;
 
-  const [totalTrainees, presentToday, absentToday, assessmentCount, weekRows, upcoming] =
+  const [totalTrainees, presentToday, absentToday, assessmentCount, weekRows, upcoming, staffRows] =
     await Promise.all([
       database.select({ value: count() }).from(trainees),
       database
@@ -55,7 +54,13 @@ export default async function DashboardPage() {
         .where(gte(trainingSchedule.date, today))
         .orderBy(trainingSchedule.date)
         .limit(5),
+      user.id
+        ? database.select({ topic: users.topic }).from(users).where(eq(users.id, user.id)).limit(1)
+        : Promise.resolve([]),
     ]);
+
+  const activeTopic = staffRows[0]?.topic ?? user.topic ?? null;
+  const needsCourse = isStaff && !activeTopic;
 
   const weekData = Array.from({ length: 7 }, (_, i) => {
     const date = daysAgoStr(6 - i);
@@ -80,11 +85,11 @@ export default async function DashboardPage() {
       <div className="flex flex-wrap items-center gap-3">
         {isAdmin ? (
           <Badge variant="secondary" className="px-3 py-1 text-xs font-medium bg-surface-container-low text-on-surface-variant border-0">
-            Admin · {user.topic ?? "Course not selected"}
+            Admin · {activeTopic ?? "Course not selected"}
           </Badge>
         ) : (
           <Badge variant="secondary" className="px-3 py-1 text-xs font-medium bg-surface-container-low text-on-surface-variant border-0">
-            Master admin{user.topic ? ` · Trainer: ${user.topic}` : ""}
+            Master admin{activeTopic ? ` · Trainer: ${activeTopic}` : ""}
           </Badge>
         )}
         <p className="text-xs text-on-surface-variant">{formatLongDate()}</p>

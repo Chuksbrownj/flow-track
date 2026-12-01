@@ -138,7 +138,7 @@ export default async function AssessmentsPage({
         .orderBy(asc(examQuestions.order)),
       database.select().from(examSubmissions),
       database.select({ id: trainees.id, fullName: trainees.fullName, registrationNumber: trainees.registrationNumber }).from(trainees),
-      database.select({ id: users.id, name: users.name }).from(users),
+      database.select({ id: users.id, name: users.name, topic: users.topic }).from(users),
       database
         .select()
         .from(examQuestions)
@@ -155,6 +155,7 @@ export default async function AssessmentsPage({
   }
   const traineeName = new Map(traineeRows.map((row) => [row.id, row]));
   const staffName = new Map(staffRows.map((row) => [row.id, row.name]));
+  const activeTopic = staffRows.find((row) => row.id === staffId)?.topic ?? user.topic ?? null;
   const writtenByExam = new Map<string, typeof writtenRows>();
   for (const row of writtenRows) {
     const list = writtenByExam.get(row.examId) ?? [];
@@ -262,7 +263,7 @@ export default async function AssessmentsPage({
         <p className="text-sm text-muted-foreground">
           {isAdmin
             ? "Create and manage exams, grade written answers, and record weekly scores."
-            : `Manage exams for your course${user.topic ? ` (${user.topic})` : ""} and record weekly scores.`}
+            : `Manage exams for your course${activeTopic ? ` (${activeTopic})` : ""} and record weekly scores.`}
         </p>
       </div>
 
@@ -324,7 +325,7 @@ export default async function AssessmentsPage({
             <ExamsClient
               exams={examList}
               canCreateAnyTopic={isAdmin}
-              trainerTopic={user.topic ?? null}
+              trainerTopic={activeTopic}
               courses={courseList.map((course) => course.name)}
             />
           </div>
