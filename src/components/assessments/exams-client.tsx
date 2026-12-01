@@ -141,6 +141,14 @@ function percent(autoScore: number | null, writtenScore: number | null, totalPoi
   return Math.round((score / totalPoints) * 100);
 }
 
+function toLocalDatetimeInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function downloadTemplate() {
   const blob = new Blob([questionTemplateCsv()], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -325,6 +333,9 @@ export function ExamsClient({
                         </span>
                         <span>{exam.questionCount} question{exam.questionCount === 1 ? "" : "s"}</span>
                         {exam.createdBy ? <span>by {exam.createdBy}</span> : null}
+                        {exam.opensAt ? (
+                          <span>starts {new Date(exam.opensAt).toLocaleString("en-GB")}</span>
+                        ) : null}
                         {exam.closesAt ? (
                           <span>closes {new Date(exam.closesAt).toLocaleString("en-GB")}</span>
                         ) : null}
@@ -1015,7 +1026,15 @@ function CreateExamForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit(new FormData(event.currentTarget));
+    const formData = new FormData(event.currentTarget);
+    const opensAtRaw = String(formData.get("opensAt") ?? "").trim();
+    if (opensAtRaw) {
+      const parsed = new Date(opensAtRaw);
+      if (!Number.isNaN(parsed.getTime())) {
+        formData.set("opensAt", parsed.toISOString());
+      }
+    }
+    onSubmit(formData);
   }
 
   return (
@@ -1054,10 +1073,19 @@ function CreateExamForm({
       ) : (
         <input type="hidden" name="topic" value={trainerTopic ?? ""} />
       )}
-      <div className="space-y-2">
-        <Label htmlFor="exam-duration">Duration (minutes)</Label>
-        <Input id="exam-duration" name="durationMinutes" type="number" min={1} max={240} required defaultValue={30} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="exam-duration">Duration (minutes)</Label>
+          <Input id="exam-duration" name="durationMinutes" type="number" min={1} max={240} required defaultValue={30} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="exam-opens-at">Start date &amp; time (optional)</Label>
+          <Input id="exam-opens-at" name="opensAt" type="datetime-local" />
+        </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        If a start time is set, the exam automatically ends after the duration from that start time (editable until it starts).
+      </p>
       <div className="space-y-2">
         <Label htmlFor="exam-description">Description (optional)</Label>
         <Textarea id="exam-description" name="description" rows={2} placeholder="Instructions or notes for trainees" />
@@ -2025,7 +2053,15 @@ function QuestionForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit(new FormData(event.currentTarget));
+    const formData = new FormData(event.currentTarget);
+    const opensAtRaw = String(formData.get("opensAt") ?? "").trim();
+    if (opensAtRaw) {
+      const parsed = new Date(opensAtRaw);
+      if (!Number.isNaN(parsed.getTime())) {
+        formData.set("opensAt", parsed.toISOString());
+      }
+    }
+    onSubmit(formData);
   }
 
   function toggleCorrectMulti(index: number) {
@@ -2271,10 +2307,17 @@ function QuestionForm({
 }
 
 function OpenExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (closesAt: string) => void }) {
+  const scheduledStartMs = exam.opensAt ? new Date(exam.opensAt).getTime() : null;
+  const hasFutureStart = scheduledStartMs !== null && scheduledStartMs > Date.now();
+  const defaultCloseIso = hasFutureStart
+    ? new Date(scheduledStartMs + exam.durationMinutes * 60_000).toISOString()
+    : exam.closesAt;
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = String(new FormData(event.currentTarget).get("closesAt") ?? "").trim();
-    const close = value ? new Date(value) : new Date(Date.now() + exam.durationMinutes * 60_000);
+    const baseMs = hasFutureStart ? scheduledStartMs! : Date.now();
+    const close = value ? new Date(value) : new Date(baseMs + exam.durationMinutes * 60_000);
     if (Number.isNaN(close.getTime())) return;
     onSubmit(close.toISOString());
   }
@@ -2287,12 +2330,19 @@ function OpenExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (close
           Open &quot;{exam.title}&quot;
         </DialogTitle>
         <DialogDescription>
-          Trainees can take it any time between now and the closing time you set (defaults to {exam.durationMinutes} minutes from now).
+          {hasFutureStart && exam.opensAt
+            ? `Scheduled to start ${new Date(exam.opensAt).toLocaleString("en-GB")} and close ${exam.durationMinutes} minutes later.`
+            : `Trainees can take it any time between now and the closing time you set (defaults to ${exam.durationMinutes} minutes from now).`}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-2">
         <Label htmlFor="exam-closes">Close at (optional)</Label>
-        <Input id="exam-closes" name="closesAt" type="datetime-local" />
+        <Input
+          id="exam-closes"
+          name="closesAt"
+          type="datetime-local"
+          defaultValue={toLocalDatetimeInput(defaultCloseIso)}
+        />
       </div>
       <DialogFooter showCloseButton={false}>
         <Button type="submit">Open exam</Button>
@@ -2302,9 +2352,22 @@ function OpenExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (close
 }
 
 function EditExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (formData: FormData) => void }) {
+  const scheduleLocked =
+    exam.opensAt !== null &&
+    Date.now() >= new Date(exam.opensAt).getTime() &&
+    exam.status !== "draft";
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit(new FormData(event.currentTarget));
+    const formData = new FormData(event.currentTarget);
+    const opensAtRaw = String(formData.get("opensAt") ?? "").trim();
+    if (opensAtRaw) {
+      const parsed = new Date(opensAtRaw);
+      if (!Number.isNaN(parsed.getTime())) {
+        formData.set("opensAt", parsed.toISOString());
+      }
+    }
+    onSubmit(formData);
   }
 
   return (
@@ -2317,10 +2380,40 @@ function EditExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (formD
         <Label htmlFor="edit-exam-title">Title</Label>
         <Input id="edit-exam-title" name="title" defaultValue={exam.title} required minLength={3} />
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="edit-exam-duration">Duration (minutes)</Label>
-        <Input id="edit-exam-duration" name="durationMinutes" type="number" min={1} max={240} required defaultValue={exam.durationMinutes} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="edit-exam-duration">Duration (minutes)</Label>
+          <Input
+            id="edit-exam-duration"
+            name="durationMinutes"
+            type="number"
+            min={1}
+            max={240}
+            required
+            defaultValue={exam.durationMinutes}
+            readOnly={scheduleLocked}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="edit-exam-opens-at">Start date &amp; time (optional)</Label>
+          <Input
+            id="edit-exam-opens-at"
+            name="opensAt"
+            type="datetime-local"
+            defaultValue={toLocalDatetimeInput(exam.opensAt)}
+            readOnly={scheduleLocked}
+          />
+        </div>
       </div>
+      {scheduleLocked ? (
+        <p className="text-xs text-muted-foreground">
+          Start time and duration are locked because the exam has already started.
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Closing time automatically updates to start time + duration.
+        </p>
+      )}
       <div className="space-y-2">
         <Label htmlFor="edit-exam-description">Description (optional)</Label>
         <Textarea id="edit-exam-description" name="description" rows={2} defaultValue={exam.description ?? ""} />

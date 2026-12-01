@@ -117,6 +117,7 @@ export async function createExam(formData: FormData): Promise<ActionResult & { i
   const title = value(formData, "title");
   const topic = value(formData, "topic");
   const durationRaw = value(formData, "durationMinutes");
+  const opensAtRaw = value(formData, "opensAt");
   const description = value(formData, "description");
 
   if (title.length < 3) return { ok: false, error: "Title is required (at least 3 characters)." };
@@ -129,6 +130,17 @@ export async function createExam(formData: FormData): Promise<ActionResult & { i
     return { ok: false, error: "Duration must be a whole number of minutes between 1 and 240." };
   }
 
+  let opensAt: Date | null = null;
+  let closesAt: Date | null = null;
+  if (opensAtRaw) {
+    const parsedOpen = new Date(opensAtRaw);
+    if (Number.isNaN(parsedOpen.getTime())) {
+      return { ok: false, error: "Invalid start date and time." };
+    }
+    opensAt = parsedOpen;
+    closesAt = new Date(parsedOpen.getTime() + durationMinutes * 60_000);
+  }
+
   try {
     const [created] = await db()
       .insert(exams)
@@ -137,6 +149,8 @@ export async function createExam(formData: FormData): Promise<ActionResult & { i
         topic,
         description: description || null,
         durationMinutes,
+        opensAt,
+        closesAt,
         status: "draft",
         createdById: staff.id,
       })
@@ -422,6 +436,7 @@ export async function updateExamDetails(examId: string, formData: FormData): Pro
 
   const title = value(formData, "title");
   const durationRaw = value(formData, "durationMinutes");
+  const opensAtRaw = value(formData, "opensAt");
   const description = value(formData, "description");
   if (title.length < 3) return { ok: false, error: "Title is required (at least 3 characters)." };
   const durationMinutes = Number(durationRaw);
@@ -429,10 +444,48 @@ export async function updateExamDetails(examId: string, formData: FormData): Pro
     return { ok: false, error: "Duration must be a whole number of minutes between 1 and 240." };
   }
 
+  const scheduleLocked =
+    exam.opensAt !== null && Date.now() >= exam.opensAt.getTime() && exam.status !== "draft";
+
+  let nextOpensAt: Date | null = exam.opensAt;
+  let nextClosesAt: Date | null = exam.closesAt;
+
+  if (opensAtRaw) {
+    const parsedOpen = new Date(opensAtRaw);
+    if (Number.isNaN(parsedOpen.getTime())) {
+      return { ok: false, error: "Invalid start date and time." };
+    }
+    const openChanged = !exam.opensAt || Math.abs(parsedOpen.getTime() - exam.opensAt.getTime()) > 1000;
+    if (scheduleLocked && (openChanged || durationMinutes !== exam.durationMinutes)) {
+      return {
+        ok: false,
+        error: "Start time and duration cannot be edited after the exam has started.",
+      };
+    }
+    nextOpensAt = parsedOpen;
+    nextClosesAt = new Date(parsedOpen.getTime() + durationMinutes * 60_000);
+  } else if (formData.has("opensAt")) {
+    if (scheduleLocked) {
+      return {
+        ok: false,
+        error: "Start time cannot be cleared after the exam has started.",
+      };
+    }
+    nextOpensAt = null;
+    nextClosesAt = null;
+  }
+
   try {
     await db()
       .update(exams)
-      .set({ title, description: description || null, durationMinutes, updatedAt: new Date() })
+      .set({
+        title,
+        description: description || null,
+        durationMinutes,
+        opensAt: nextOpensAt,
+        closesAt: nextClosesAt,
+        updatedAt: new Date(),
+      })
       .where(eq(exams.id, examId));
   } catch {
     return { ok: false, error: "Could not update the exam. Try again." };
@@ -572,10 +625,11 @@ export async function openExam(examId: string, closesAt: string): Promise<Action
     return { ok: false, error: "Add at least one question before opening the exam." };
   }
 
+  const effectiveOpensAt = exam.opensAt ?? new Date();
   try {
     await db()
       .update(exams)
-      .set({ status: "open", opensAt: new Date(), closesAt: close, updatedAt: new Date() })
+      .set({ status: "open", opensAt: effectiveOpensAt, closesAt: close, updatedAt: new Date() })
       .where(eq(exams.id, examId));
   } catch {
     return { ok: false, error: "Could not open the exam. Try again." };
@@ -714,7 +768,8 @@ async function loadSession(exam: (typeof exams.$inferSelect), traineeId: string)
 
   const answers = submission.answers ? (JSON.parse(submission.answers) as Record<string, string>) : {};
   const startedAt = submission.startedAt.getTime();
-  const endsAt = startedAt + exam.durationMinutes * 60_000;
+  const attemptEnd = startedAt + exam.durationMinutes * 60_000;
+  const endsAt = exam.closesAt ? Math.min(attemptEnd, exam.closesAt.getTime()) : attemptEnd;
 
   const session: ExamSession = {
     ...base,

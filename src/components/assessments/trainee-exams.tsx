@@ -115,6 +115,7 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
             : null;
         const awaitingGrading = hasResult && !submission!.graded;
         const busy = pendingId === exam.id;
+        const notStartedYet = exam.opensAt ? new Date(exam.opensAt).getTime() > Date.now() : false;
         const expired = exam.closesAt ? new Date(exam.closesAt).getTime() < Date.now() : false;
         const displayStatus = exam.takeable
           ? "pending"
@@ -141,6 +142,9 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
                       <Clock3 className="h-3.5 w-3.5" />
                       {exam.durationMinutes} minutes
                     </span>
+                    {exam.opensAt && notStartedYet ? (
+                      <span>starts {new Date(exam.opensAt).toLocaleString("en-GB")}</span>
+                    ) : null}
                     {exam.closesAt ? (
                       <span>closes {new Date(exam.closesAt).toLocaleString("en-GB")}</span>
                     ) : null}
@@ -174,7 +178,11 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
                     </Button>
                   ) : (
                     <Button size="sm" variant="outline" disabled>
-                      {exam.status === "closed" || expired ? "Closed" : "Not open yet"}
+                      {exam.status === "closed" || expired
+                        ? "Closed"
+                        : notStartedYet
+                          ? "Scheduled"
+                          : "Not open yet"}
                     </Button>
                   )}
                 </div>
