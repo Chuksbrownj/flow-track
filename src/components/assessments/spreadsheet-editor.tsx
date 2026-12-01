@@ -141,6 +141,7 @@ export function SpreadsheetEditor({
   readOnly = false,
   allowUpload = false,
   fullScreen = false,
+  fillHeight = false,
 }: {
   value: SpreadsheetData;
   onChange?: (next: SpreadsheetData) => void;
@@ -148,6 +149,7 @@ export function SpreadsheetEditor({
   readOnly?: boolean;
   allowUpload?: boolean;
   fullScreen?: boolean;
+  fillHeight?: boolean;
 }) {
   const displayRows = fullScreen ? Math.max(40, value.rows) : Math.max(10, value.rows);
   const displayCols = fullScreen ? Math.max(20, value.cols) : Math.max(6, value.cols);
@@ -1309,7 +1311,11 @@ export function SpreadsheetEditor({
           }
         }}
         className={`overflow-auto bg-white outline-none ${
-          fullScreen ? "h-[calc(100vh-20rem)] min-h-[480px]" : "max-h-96"
+          fillHeight
+            ? "h-[calc(100vh-11rem)] min-h-[520px]"
+            : fullScreen
+              ? "h-[calc(100vh-20rem)] min-h-[480px]"
+              : "max-h-96"
         }`}
       >
         <table

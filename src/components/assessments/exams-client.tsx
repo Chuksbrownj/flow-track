@@ -1002,37 +1002,40 @@ export function ExamsClient({
         open={sheetPreviewTarget !== null}
         onOpenChange={(open) => !open && setSheetPreviewTarget(null)}
       >
-        <DialogContent className="flex h-[92vh] w-[96vw] max-w-[96vw] flex-col sm:max-w-[96vw]">
+        <DialogContent
+          showCloseButton={false}
+          className="fixed inset-0 top-0 left-0 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-2 rounded-none border-0 p-3 sm:max-w-none"
+        >
           {sheetPreviewTarget ? (
             <>
-              <DialogHeader className="shrink-0">
-                <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                  <span>{sheetPreviewTarget.traineeName} — Excel Answer Sheet</span>
-                  {sheetPreviewTarget.earned !== null ? (
-                    <Badge
-                      variant={
-                        sheetPreviewTarget.earned === sheetPreviewTarget.points
-                          ? "default"
-                          : "destructive"
-                      }
-                    >
-                      {sheetPreviewTarget.earned}/{sheetPreviewTarget.points} pts
-                    </Badge>
-                  ) : null}
-                </DialogTitle>
-                <DialogDescription className="line-clamp-2">
-                  {sheetPreviewTarget.questionNumber}. {sheetPreviewTarget.prompt}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="min-h-0 flex-1 overflow-auto">
-                <SpreadsheetEditor value={sheetPreviewTarget.data} readOnly fullScreen />
-              </div>
-              <DialogFooter showCloseButton={false} className="shrink-0">
-                <Button type="button" variant="outline" onClick={() => setSheetPreviewTarget(null)}>
+              <div className="flex shrink-0 items-start justify-between gap-3 border-b pb-2">
+                <DialogHeader className="text-left">
+                  <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
+                    <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                    <span>{sheetPreviewTarget.traineeName} — Excel Answer Sheet</span>
+                    {sheetPreviewTarget.earned !== null ? (
+                      <Badge
+                        variant={
+                          sheetPreviewTarget.earned === sheetPreviewTarget.points
+                            ? "default"
+                            : "destructive"
+                        }
+                      >
+                        {sheetPreviewTarget.earned}/{sheetPreviewTarget.points} pts
+                      </Badge>
+                    ) : null}
+                  </DialogTitle>
+                  <DialogDescription className="line-clamp-1">
+                    {sheetPreviewTarget.questionNumber}. {sheetPreviewTarget.prompt}
+                  </DialogDescription>
+                </DialogHeader>
+                <Button type="button" size="sm" variant="outline" onClick={() => setSheetPreviewTarget(null)}>
                   Close
                 </Button>
-              </DialogFooter>
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto">
+                <SpreadsheetEditor value={sheetPreviewTarget.data} readOnly fullScreen fillHeight />
+              </div>
             </>
           ) : null}
         </DialogContent>
