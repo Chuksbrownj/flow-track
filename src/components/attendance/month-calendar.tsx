@@ -123,7 +123,7 @@ export function MonthCalendar({
             return (
               <div
                 key={date}
-                className={`relative flex aspect-square flex-col items-center justify-center rounded-md border text-xs ${
+                className={`relative flex h-14 sm:h-16 flex-col items-center justify-center gap-0.5 rounded-md border text-xs ${
                   status === "present"
                     ? "border-primary/30 bg-primary/10 text-primary"
                     : status === "pending"
@@ -153,7 +153,7 @@ export function MonthCalendar({
               key={date}
               type="button"
               onClick={() => onSelectDay?.(date)}
-              className={`flex aspect-square flex-col items-center justify-center rounded-md border text-xs transition-colors ${
+              className={`flex h-14 sm:h-16 flex-col items-center justify-center gap-0.5 rounded-md border text-xs transition-colors ${
                 counts
                   ? "border-border hover:bg-muted"
                   : "border-transparent text-muted-foreground hover:bg-muted/60"
