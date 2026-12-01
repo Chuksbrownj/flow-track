@@ -640,7 +640,10 @@ export async function reopenExam(examId: string): Promise<ActionResult> {
 
   const now = new Date();
   const originalClose = exam.closesAt?.getTime() ?? 0;
-  const closesAt = originalClose > now.getTime() ? exam.closesAt : new Date(now.getTime() + 24 * 3600_000);
+  const closesAt =
+    originalClose > now.getTime()
+      ? exam.closesAt
+      : new Date(now.getTime() + exam.durationMinutes * 60_000);
 
   try {
     await db()

@@ -2269,7 +2269,7 @@ function OpenExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (close
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = String(new FormData(event.currentTarget).get("closesAt") ?? "").trim();
-    const close = value ? new Date(value) : new Date(Date.now() + 24 * 3600_000);
+    const close = value ? new Date(value) : new Date(Date.now() + exam.durationMinutes * 60_000);
     if (Number.isNaN(close.getTime())) return;
     onSubmit(close.toISOString());
   }
@@ -2282,12 +2282,12 @@ function OpenExamForm({ exam, onSubmit }: { exam: ExamListItem; onSubmit: (close
           Open &quot;{exam.title}&quot;
         </DialogTitle>
         <DialogDescription>
-          Trainees can take it any time between now and the closing time you set.
+          Trainees can take it any time between now and the closing time you set (defaults to {exam.durationMinutes} minutes from now).
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-2">
         <Label htmlFor="exam-closes">Close at (optional)</Label>
-        <Input id="exam-closes" name="closesAt" type="datetime-local" placeholder="Defaults to 24 hours from now" />
+        <Input id="exam-closes" name="closesAt" type="datetime-local" />
       </div>
       <DialogFooter showCloseButton={false}>
         <Button type="submit">Open exam</Button>
