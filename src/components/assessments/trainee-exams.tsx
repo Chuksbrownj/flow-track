@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Clock3, GraduationCap, Loader2, Play } from "lucide-react";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -40,6 +40,21 @@ export function TraineeExams({ exams }: { exams: TraineeExamRow[] }) {
   const [session, setSession] = useState<ExamSession | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const autoResumedRef = useRef(false);
+
+  useEffect(() => {
+    if (autoResumedRef.current || session) return;
+    let activeId: string | null = null;
+    try {
+      activeId = sessionStorage.getItem("flowtrack_active_exam");
+    } catch {}
+    const target = activeId
+      ? exams.find((e) => e.id === activeId && e.takeable && e.submission?.status === "in_progress")
+      : exams.find((e) => e.takeable && e.submission?.status === "in_progress");
+    if (!target) return;
+    autoResumedRef.current = true;
+    open(target.id);
+  }, [exams, session]);
 
   function open(examId: string) {
     setPendingId(examId);

@@ -82,13 +82,19 @@ export function ExamPlayer({
 
   const lastViolation = useRef(0);
   const submittingRef = useRef(false);
+  const unloadingRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const answersRef = useRef(answers);
+  const indexRef = useRef(index);
   const onDoneRef = useRef(onDone);
 
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
 
   const finished =
     session.status === "submitted" || session.status === "graded" || result !== null;
@@ -109,13 +115,39 @@ export function ExamPlayer({
   }, [result]);
 
   useEffect(() => {
-    if (finished) return;
+    if (finished) {
+      try {
+        sessionStorage.removeItem("flowtrack_active_exam");
+      } catch {}
+      return;
+    }
+
+    try {
+      sessionStorage.setItem("flowtrack_active_exam", session.examId);
+    } catch {}
 
     const blockClipboard = (event: ClipboardEvent) => event.preventDefault();
     const blockContext = (event: MouseEvent) => event.preventDefault();
+    const handleBeforeUnload = () => {
+      unloadingRef.current = true;
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+        void saveAnswer(session.examId, answersRef.current, indexRef.current).catch(() => {});
+      }
+    };
     const blockShortcuts = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
       const key = event.key.toLowerCase();
+      if (event.key === "F5" || ((event.ctrlKey || event.metaKey) && key === "r")) {
+        unloadingRef.current = true;
+        if (saveTimer.current) {
+          clearTimeout(saveTimer.current);
+          saveTimer.current = null;
+          void saveAnswer(session.examId, answersRef.current, indexRef.current).catch(() => {});
+        }
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey)) return;
       if (key === "c" || key === "v" || key === "x" || key === "a") {
         event.preventDefault();
       }
@@ -127,6 +159,7 @@ export function ExamPlayer({
     document.addEventListener("paste", blockClipboard);
     document.addEventListener("contextmenu", blockContext);
     document.addEventListener("keydown", blockShortcuts);
+    window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
       document.body.classList.remove("exam-mode");
@@ -135,8 +168,9 @@ export function ExamPlayer({
       document.removeEventListener("paste", blockClipboard);
       document.removeEventListener("contextmenu", blockContext);
       document.removeEventListener("keydown", blockShortcuts);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, [finished]);
+  }, [finished, session.examId]);
 
   async function doSubmit(reason?: string) {
     if (submittingRef.current) return;
@@ -155,7 +189,7 @@ export function ExamPlayer({
   }
 
   function handleViolation() {
-    if (submittingRef.current || finishedRef.current) return;
+    if (submittingRef.current || finishedRef.current || unloadingRef.current) return;
     const now = Date.now();
     if (now - lastViolation.current < VIOLATION_COOLDOWN_MS) return;
     lastViolation.current = now;
