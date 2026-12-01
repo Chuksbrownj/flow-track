@@ -202,6 +202,7 @@ export function ExamsClient({
   } | null>(null);
   const [previewSavedTarget, setPreviewSavedTarget] = useState<ExamListItem | null>(null);
   const [traineesTarget, setTraineesTarget] = useState<ExamListItem | null>(null);
+  const [traineeSearch, setTraineeSearch] = useState("");
   const [sheetPreviewTarget, setSheetPreviewTarget] = useState<{
     traineeName: string;
     questionNumber: number;
@@ -479,14 +480,43 @@ export function ExamsClient({
                 {expanded ? (
                   <CardContent className="space-y-4">
                     <div>
-                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Trainees ({exam.submissions.length})
-                      </p>
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                          Trainees ({exam.submissions.length})
+                        </p>
+                        {exam.submissions.length > 0 ? (
+                          <div className="relative w-full sm:w-64">
+                            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                              value={traineeSearch}
+                              onChange={(e) => setTraineeSearch(e.target.value)}
+                              placeholder="Search trainee name or reg no..."
+                              className="h-8 pl-8 text-xs"
+                            />
+                          </div>
+                        ) : null}
+                      </div>
                       {exam.submissions.length === 0 ? (
                         <p className="text-sm text-muted-foreground">No submissions yet.</p>
-                      ) : (
+                      ) : (() => {
+                        const q = traineeSearch.trim().toLowerCase();
+                        const filteredSubmissions = q
+                          ? exam.submissions.filter(
+                              (s) =>
+                                s.traineeName.toLowerCase().includes(q) ||
+                                (s.registrationNumber ?? "").toLowerCase().includes(q)
+                            )
+                          : exam.submissions;
+                        if (filteredSubmissions.length === 0) {
+                          return (
+                            <p className="rounded-lg border px-3 py-4 text-center text-xs text-muted-foreground">
+                              No trainees matching &quot;{traineeSearch.trim()}&quot;.
+                            </p>
+                          );
+                        }
+                        return (
                         <ul className="divide-y rounded-lg border">
-                          {exam.submissions.map((submission) => {
+                          {filteredSubmissions.map((submission) => {
                             const hasWritten = submission.writtenQuestions.length > 0;
                             const canGrade = submission.status === "submitted" && hasWritten;
                             const canOverride =
@@ -761,7 +791,8 @@ export function ExamsClient({
                             );
                           })}
                         </ul>
-                      )}
+                        );
+                      })()}
                     </div>
                   </CardContent>
                 ) : null}
@@ -1357,7 +1388,16 @@ function TraineesTakingExamDialog({
   onReopen: (submission: SubmissionRow) => void;
   onClose: () => void;
 }) {
-  const activeCount = exam.submissions.filter((s) => s.status === "in_progress").length;
+  const inProgress = exam.submissions.filter((s) => s.status === "in_progress");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? inProgress.filter(
+        (s) =>
+          s.traineeName.toLowerCase().includes(q) ||
+          (s.registrationNumber ?? "").toLowerCase().includes(q)
+      )
+    : inProgress;
 
   return (
     <div className="space-y-4">
@@ -1367,19 +1407,32 @@ function TraineesTakingExamDialog({
           Trainees taking this exam
         </DialogTitle>
         <DialogDescription>
-          &quot;{exam.title}&quot; — {exam.submissions.length} attempt
-          {exam.submissions.length === 1 ? "" : "s"}
-          {activeCount > 0 ? `, ${activeCount} in progress` : ""}. You can reopen a
-          submitted attempt while the exam is still open.
+          &quot;{exam.title}&quot; — {inProgress.length} trainee
+          {inProgress.length === 1 ? "" : "s"} currently taking this exam.
         </DialogDescription>
       </DialogHeader>
-      {exam.submissions.length === 0 ? (
+      {inProgress.length > 0 ? (
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search trainee name or reg no..."
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+      ) : null}
+      {inProgress.length === 0 ? (
         <p className="rounded-lg border bg-muted/50 px-3 py-4 text-center text-sm text-muted-foreground">
-          No trainees have started this exam yet.
+          No trainees are currently taking this exam.
+        </p>
+      ) : filtered.length === 0 ? (
+        <p className="rounded-lg border bg-muted/50 px-3 py-4 text-center text-sm text-muted-foreground">
+          No trainees matching &quot;{query.trim()}&quot;.
         </p>
       ) : (
         <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border">
-          {exam.submissions.map((submission) => {
+          {filtered.map((submission) => {
             const hasWritten = submission.writtenQuestions.length > 0;
             const canGrade = submission.status === "submitted" && hasWritten;
             const canOverride = submission.status === "submitted" && exam.status === "open";
