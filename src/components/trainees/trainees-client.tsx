@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  X,
   XCircle,
 } from "lucide-react";
 import {
@@ -92,6 +93,14 @@ export function TraineesClient({
   const [addOpen, setAddOpen] = useState(false);
   const [editTrainee, setEditTrainee] = useState<TraineeRow | null>(null);
   const [viewTrainee, setViewTrainee] = useState<TraineeRow | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+
+  function openDetails(trainee: TraineeRow) {
+    setViewTrainee(trainee);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileDetailOpen(true);
+    }
+  }
   const [suspendTarget, setSuspendTarget] = useState<TraineeRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TraineeRow | null>(null);
   const [requestTarget, setRequestTarget] = useState<TraineeRow | null>(null);
@@ -326,7 +335,8 @@ export function TraineesClient({
 
       {filtered.length > 0 ? (
         <>
-          <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
+          <div className={viewTrainee ? "hidden md:grid md:gap-6 lg:grid-cols-12" : "hidden md:block"}>
+            <div className={viewTrainee ? "overflow-hidden rounded-xl border bg-card lg:col-span-7" : "overflow-hidden rounded-xl border bg-card"}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -334,27 +344,33 @@ export function TraineesClient({
                   <TableHead>Full name</TableHead>
                   <TableHead>Gender</TableHead>
                   <TableHead>Phone</TableHead>
-                  <TableHead>Email</TableHead>
+                  {!viewTrainee ? <TableHead>Email</TableHead> : null}
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.map((trainee) => (
-                  <TableRow key={trainee.id}>
+                  <TableRow
+                    key={trainee.id}
+                    onClick={() => openDetails(trainee)}
+                    className={`cursor-pointer transition-colors ${viewTrainee?.id === trainee.id ? "bg-primary/5" : ""}`}
+                  >
                     <TableCell className="font-medium">{trainee.registrationNumber ?? "—"}</TableCell>
                     <TableCell>{trainee.fullName}</TableCell>
                     <TableCell>{trainee.gender}</TableCell>
                     <TableCell>{trainee.phone}</TableCell>
-                    <TableCell className="max-w-48 truncate text-muted-foreground">
-                      {trainee.email ?? "—"}
-                    </TableCell>
+                    {!viewTrainee ? (
+                      <TableCell className="max-w-48 truncate text-muted-foreground">
+                        {trainee.email ?? "—"}
+                      </TableCell>
+                    ) : null}
                     <TableCell>
                       <StatusBadge status={trainee.status} />
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => setViewTrainee(trainee)} aria-label="View details">
+                        <Button variant="ghost" size="icon" onClick={() => openDetails(trainee)} aria-label="View details">
                           <Eye className="h-4 w-4" />
                         </Button>
                         {isMaster ? (
@@ -428,6 +444,30 @@ export function TraineesClient({
                 ))}
               </TableBody>
             </Table>
+            </div>
+            {viewTrainee ? (
+              <div className="hidden lg:block lg:col-span-5">
+                <div className="sticky top-20 rounded-xl border bg-card p-5 shadow-sm">
+                  <div className="mb-4 flex items-start justify-between gap-2 border-b pb-3">
+                    <div>
+                      <h2 className="text-base font-semibold">{viewTrainee.fullName}</h2>
+                      <p className="text-xs text-muted-foreground">
+                        {viewTrainee.registrationNumber ?? "No registration number"}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setViewTrainee(null)}
+                      aria-label="Close trainee details"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <TraineeDetails trainee={viewTrainee} isMaster={isMaster} />
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="grid gap-3 md:hidden">
@@ -449,7 +489,7 @@ export function TraineesClient({
                   <p className="text-right">{formatDate(trainee.createdAt)}</p>
                 </div>
                 <div className="mt-3 flex flex-wrap justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setViewTrainee(trainee)}>
+                  <Button variant="outline" size="sm" onClick={() => openDetails(trainee)}>
                     <Eye className="h-4 w-4" />
                     View
                   </Button>
@@ -599,7 +639,7 @@ export function TraineesClient({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!viewTrainee} onOpenChange={(open) => !open && setViewTrainee(null)}>
+      <Dialog open={mobileDetailOpen && !!viewTrainee} onOpenChange={(open) => setMobileDetailOpen(open)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Trainee details</DialogTitle>

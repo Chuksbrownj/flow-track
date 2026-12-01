@@ -27,8 +27,8 @@ export function Sidebar({
   return (
     <aside
       inert={collapsed}
-      className={`sticky top-0 hidden h-screen shrink-0 flex-col bg-surface shadow-lg transition-[width] duration-300 ease-in-out md:flex rounded-r-2xl ${
-        collapsed ? "w-0 overflow-hidden shadow-none" : "w-64 lg:w-72 xl:w-80"
+      className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-outline-variant/20 bg-surface transition-[width] duration-300 ease-in-out md:flex ${
+        collapsed ? "w-0 overflow-hidden border-r-0" : "w-64"
       }`}
     >
       <div className="flex items-center gap-2.5 px-5 pt-6 pb-5">
@@ -40,7 +40,7 @@ export function Sidebar({
         <p className="font-heading text-xl font-semibold text-primary tracking-tight leading-none">FlowTrack</p>
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-4">
-        <SidebarNav role={role} openTicketCount={openTicketCount} onNavigate={collapse} />
+        <SidebarNav role={role} openTicketCount={openTicketCount} />
       </div>
       <div className="mt-auto border-t border-outline-variant/20 px-4 py-4">
         <div className="flex items-center gap-3">

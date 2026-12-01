@@ -11,7 +11,7 @@ type SidebarContextValue = {
 
 const SidebarContext = React.createContext<SidebarContextValue | null>(null);
 
-const STORAGE_KEY = "flowtrack:sidebar:collapsed";
+const STORAGE_KEY = "flowtrack:sidebar:collapsed:v2";
 
 let cached: boolean | null = null;
 const listeners = new Set<() => void>();

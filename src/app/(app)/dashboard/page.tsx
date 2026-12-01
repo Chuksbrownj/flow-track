@@ -154,25 +154,60 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {}
-      {programmes.length > 0 ? (
-        <div className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-6 shadow-sm">
-          <h2 className="mb-4 text-lg font-semibold text-on-surface">Programme overview</h2>
-          <div className="flex flex-wrap gap-3">
-            {programmes.map((programme) => (
-              <div
-                key={programme.programme}
-                className="inline-flex items-center gap-2 rounded-full border border-outline-variant/20 bg-surface-container-low px-4 py-1.5 text-sm font-medium text-on-surface"
-              >
-                {programme.programme}
-                <span className="rounded-full bg-primary-container px-2 py-0.5 text-xs font-semibold text-on-primary-container tabular-nums">
-                  {programme.sessions}
-                </span>
-              </div>
-            ))}
+      <div className="grid gap-6 xl:grid-cols-12">
+        {programmes.length > 0 ? (
+          <div className="xl:col-span-7 rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-6 shadow-sm">
+            <h2 className="mb-4 text-lg font-semibold text-on-surface">Programme overview</h2>
+            <div className="flex flex-wrap gap-3">
+              {programmes.map((programme) => (
+                <div
+                  key={programme.programme}
+                  className="inline-flex items-center gap-2 rounded-full border border-outline-variant/20 bg-surface-container-low px-4 py-1.5 text-sm font-medium text-on-surface"
+                >
+                  {programme.programme}
+                  <span className="rounded-full bg-primary-container px-2 py-0.5 text-xs font-semibold text-on-primary-container tabular-nums">
+                    {programme.sessions}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className={`${programmes.length > 0 ? "xl:col-span-5" : "xl:col-span-12"} rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-6 shadow-sm`}>
+          <h2 className="mb-4 text-lg font-semibold text-on-surface">Quick actions</h2>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <a
+              href="/attendance"
+              className="flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm font-medium text-on-surface transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span>Mark attendance</span>
+              <span className="text-primary">→</span>
+            </a>
+            <a
+              href="/trainees"
+              className="flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm font-medium text-on-surface transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span>Manage trainees</span>
+              <span className="text-primary">→</span>
+            </a>
+            <a
+              href="/assessments"
+              className="flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm font-medium text-on-surface transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span>Exams &amp; grading</span>
+              <span className="text-primary">→</span>
+            </a>
+            <a
+              href="/reports"
+              className="flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-low px-4 py-3 text-sm font-medium text-on-surface transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span>View reports</span>
+              <span className="text-primary">→</span>
+            </a>
           </div>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

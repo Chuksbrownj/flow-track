@@ -1,9 +1,9 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { Clock } from "lucide-react";
+import { CalendarCheck2, Clock, GraduationCap, TrendingUp, UserCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth-guard";
 import { db } from "@/db/client";
-import { assessmentScores, courses, exams, examSubmissions, trainees, trainingSchedule } from "@/db/schema";
+import { assessmentScores, attendance, courses, exams, examSubmissions, trainees, trainingSchedule } from "@/db/schema";
 import { formatDay, formatMonth, formatTime, formatWeek, todayStr } from "@/lib/date";
 
 export const metadata = { title: "My dashboard" };
@@ -29,7 +29,7 @@ export default async function PortalPage() {
     );
   }
 
-  const [latestRows, courseRows, upcomingSessions, openExamRows, submissionRows] = await Promise.all([
+  const [latestRows, courseRows, upcomingSessions, openExamRows, submissionRows, todayAttendanceRows] = await Promise.all([
     db()
       .select({
         week: assessmentScores.week,
@@ -62,7 +62,14 @@ export default async function PortalPage() {
       .select({ examId: examSubmissions.examId, status: examSubmissions.status })
       .from(examSubmissions)
       .where(eq(examSubmissions.traineeId, trainee.id)),
+    db()
+      .select({ status: attendance.status })
+      .from(attendance)
+      .where(and(eq(attendance.traineeId, trainee.id), eq(attendance.date, todayStr())))
+      .limit(1),
   ]);
+
+  const todayAttendanceStatus = todayAttendanceRows[0]?.status ?? null;
 
   const now = new Date();
   const submittedExamIds = new Set(
@@ -124,6 +131,49 @@ export default async function PortalPage() {
             </div>
             <p className="text-[11px] text-on-surface-variant">Cumulative across all recorded weeks</p>
           </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-on-surface-variant">
+            <span>Today&apos;s Check-in</span>
+            <CalendarCheck2 className="h-4 w-4 text-primary" />
+          </div>
+          <p className="mt-2 text-2xl font-bold capitalize text-on-surface">
+            {todayAttendanceStatus ?? "Not yet"}
+          </p>
+          <a href="/attendance" className="mt-1 inline-block text-xs font-medium text-primary hover:underline">
+            Open attendance →
+          </a>
+        </div>
+        <div className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-on-surface-variant">
+            <span>Average Score</span>
+            <TrendingUp className="h-4 w-4 text-primary" />
+          </div>
+          <p className="mt-2 text-2xl font-bold text-on-surface tabular-nums">
+            {average !== null ? `${average}%` : "—"}
+          </p>
+          <p className="mt-1 text-xs text-on-surface-variant">Across {latestRows.length} recorded scores</p>
+        </div>
+        <div className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-on-surface-variant">
+            <span>Open Exams</span>
+            <GraduationCap className="h-4 w-4 text-primary" />
+          </div>
+          <p className="mt-2 text-2xl font-bold text-on-surface tabular-nums">{activeExams.length}</p>
+          <a href="/assessments" className="mt-1 inline-block text-xs font-medium text-primary hover:underline">
+            {activeExams.length > 0 ? "Take assessment →" : "View assessments →"}
+          </a>
+        </div>
+        <div className="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-on-surface-variant">
+            <span>Account Status</span>
+            <UserCheck className="h-4 w-4 text-primary" />
+          </div>
+          <p className="mt-2 text-2xl font-bold capitalize text-on-surface">{trainee.status}</p>
+          <p className="mt-1 text-xs text-on-surface-variant">Reg #{trainee.registrationNumber}</p>
         </div>
       </div>
 
