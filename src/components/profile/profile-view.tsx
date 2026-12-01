@@ -90,7 +90,12 @@ export function ProfileView({
   const [isPending, startTransition] = useTransition();
 
   async function reveal(field: "email" | "phone") {
+    const current = field === "email" ? emailState : phoneState;
     const target = field === "email" ? setEmailState : setPhoneState;
+    if (current === "revealed") {
+      target("idle");
+      return;
+    }
     target("loading");
     try {
       const result = details ?? (await getContactDetails());
