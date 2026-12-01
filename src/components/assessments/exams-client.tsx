@@ -10,10 +10,12 @@ import {
   Clock3,
   Download,
   Eye,
+  FileSpreadsheet,
   FileUp,
   GraduationCap,
   KeyRound,
   Loader2,
+  Maximize2,
   Pencil,
   Plus,
   RotateCcw,
@@ -200,6 +202,14 @@ export function ExamsClient({
   } | null>(null);
   const [previewSavedTarget, setPreviewSavedTarget] = useState<ExamListItem | null>(null);
   const [traineesTarget, setTraineesTarget] = useState<ExamListItem | null>(null);
+  const [sheetPreviewTarget, setSheetPreviewTarget] = useState<{
+    traineeName: string;
+    questionNumber: number;
+    prompt: string;
+    data: SpreadsheetData;
+    earned: number | null;
+    points: number;
+  } | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -684,9 +694,37 @@ export function ExamsClient({
                                               {earned}/{question.points} pts
                                             </Badge>
                                           );
+                                        const filledCount = Object.values(sheetVal.cells).filter(
+                                          (c) => c.trim() !== ""
+                                        ).length;
                                         answerBody = (
-                                          <div className="mt-2">
-                                            <SpreadsheetEditor value={sheetVal} readOnly />
+                                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
+                                            <div className="flex items-center gap-2 text-xs">
+                                              <FileSpreadsheet className="h-4 w-4 text-emerald-600 shrink-0" />
+                                              <span className="font-medium">Excel Answer Sheet</span>
+                                              <span className="text-muted-foreground">
+                                                · {filledCount} cell{filledCount === 1 ? "" : "s"} filled
+                                              </span>
+                                            </div>
+                                            <Button
+                                              type="button"
+                                              size="sm"
+                                              variant="outline"
+                                              className="h-7 gap-1.5 text-xs"
+                                              onClick={() =>
+                                                setSheetPreviewTarget({
+                                                  traineeName: submission.traineeName,
+                                                  questionNumber: qIndex + 1,
+                                                  prompt: question.prompt,
+                                                  data: sheetVal,
+                                                  earned,
+                                                  points: question.points,
+                                                })
+                                              }
+                                            >
+                                              <Maximize2 className="h-3.5 w-3.5" />
+                                              Open Answer Sheet
+                                            </Button>
                                           </div>
                                         );
                                       } else {
@@ -959,6 +997,46 @@ export function ExamsClient({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog
+        open={sheetPreviewTarget !== null}
+        onOpenChange={(open) => !open && setSheetPreviewTarget(null)}
+      >
+        <DialogContent className="flex h-[92vh] w-[96vw] max-w-[96vw] flex-col sm:max-w-[96vw]">
+          {sheetPreviewTarget ? (
+            <>
+              <DialogHeader className="shrink-0">
+                <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                  <span>{sheetPreviewTarget.traineeName} — Excel Answer Sheet</span>
+                  {sheetPreviewTarget.earned !== null ? (
+                    <Badge
+                      variant={
+                        sheetPreviewTarget.earned === sheetPreviewTarget.points
+                          ? "default"
+                          : "destructive"
+                      }
+                    >
+                      {sheetPreviewTarget.earned}/{sheetPreviewTarget.points} pts
+                    </Badge>
+                  ) : null}
+                </DialogTitle>
+                <DialogDescription className="line-clamp-2">
+                  {sheetPreviewTarget.questionNumber}. {sheetPreviewTarget.prompt}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="min-h-0 flex-1 overflow-auto">
+                <SpreadsheetEditor value={sheetPreviewTarget.data} readOnly fullScreen />
+              </div>
+              <DialogFooter showCloseButton={false} className="shrink-0">
+                <Button type="button" variant="outline" onClick={() => setSheetPreviewTarget(null)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={closeTarget !== null} onOpenChange={(open) => !open && setCloseTarget(null)}>
         <AlertDialogContent>
