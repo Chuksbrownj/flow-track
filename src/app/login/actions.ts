@@ -9,8 +9,8 @@ import {
   type RateLimitResult,
 } from "@/lib/rate-limit";
 
-const LOGIN_IDENTIFIER_LIMIT = 10; // failed attempts per identifier per window
-const LOGIN_IP_LIMIT = 60; // failed attempts per IP per window
+const LOGIN_IDENTIFIER_LIMIT = 5; // failed attempts per identifier per window
+const LOGIN_IP_LIMIT = 30; // failed attempts per IP per window
 const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
 export async function authenticate(

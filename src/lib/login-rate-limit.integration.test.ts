@@ -146,7 +146,7 @@ describeWithDb("authenticate login rate-limit flow (real DB, signIn mocked)", ()
     await clear(idKey);
     await clear(ipKey);
 
-    for (let i = 0; i < 11; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       vi.mocked(signIn).mockRejectedValueOnce(new AuthError("bad credentials"));
       const message = await authenticate(undefined, loginForm(identifier, "wrong"));
       expect(message).toBe("Invalid email/registration code or password.");
@@ -154,13 +154,13 @@ describeWithDb("authenticate login rate-limit flow (real DB, signIn mocked)", ()
 
     const blocked = await authenticate(undefined, loginForm(identifier, "wrong"));
     expect(blocked).toMatch(/Too many sign-in attempts/);
-    expect(vi.mocked(signIn)).toHaveBeenCalledTimes(11);
+    expect(vi.mocked(signIn)).toHaveBeenCalledTimes(6);
 
     const [row] = await db()
       .select({ count: rateLimits.count })
       .from(rateLimits)
       .where(eq(rateLimits.key, idKey));
-    expect(row?.count).toBe(11);
+    expect(row?.count).toBe(6);
   });
 
   it("a successful sign-in does not count toward the limit", async () => {
