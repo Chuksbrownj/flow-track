@@ -49,16 +49,34 @@ export async function requestPasswordReset(
 
   let user: { id: string; email: string | null; name: string; role: string } | undefined;
   if (isEmail) {
+    const normalizedEmail = identifier.toLowerCase();
     const [row] = await db()
       .select({ id: users.id, email: users.email, name: users.name, role: users.role })
       .from(users)
-      .where(eq(users.email, identifier.toLowerCase()))
+      .where(eq(users.email, normalizedEmail))
       .limit(1);
-    user = row;
+    if (row) {
+      user = row;
+    } else {
+      const [trainee] = await db()
+        .select({ userId: trainees.userId, fullName: trainees.fullName, email: trainees.email })
+        .from(trainees)
+        .where(eq(trainees.email, normalizedEmail))
+        .limit(1);
+      if (trainee?.userId) {
+        const [linked] = await db()
+          .select({ id: users.id, email: users.email, name: users.name, role: users.role })
+          .from(users)
+          .where(eq(users.id, trainee.userId))
+          .limit(1);
+        if (linked) {
+          user = { ...linked, email: linked.email ?? trainee.email, name: trainee.fullName };
+        }
+      }
+    }
   } else {
-
     const [trainee] = await db()
-      .select({ userId: trainees.userId, fullName: trainees.fullName })
+      .select({ userId: trainees.userId, fullName: trainees.fullName, email: trainees.email })
       .from(trainees)
       .where(eq(trainees.registrationNumber, identifier.toUpperCase()))
       .limit(1);
@@ -68,7 +86,7 @@ export async function requestPasswordReset(
         .from(users)
         .where(eq(users.id, trainee.userId))
         .limit(1);
-      if (row) user = { ...row, name: trainee.fullName };
+      if (row) user = { ...row, email: row.email ?? trainee.email, name: trainee.fullName };
     }
   }
 
@@ -90,7 +108,13 @@ export async function requestPasswordReset(
   const origin =
     process.env.APP_URL ??
     `${(await headers()).get("x-forwarded-proto") ?? "http"}://${(await headers()).get("host") ?? "localhost:3000"}`;
-  await sendPasswordResetEmail(user.email ?? "", `${origin}/reset-password?token=${token}`);
+  const sent = await sendPasswordResetEmail(user.email ?? "", `${origin}/reset-password?token=${token}`);
+  if (!sent) {
+    return {
+      ok: false,
+      error: "Could not send the reset email right now. Check email configuration or ask a trainer to reset your password.",
+    };
+  }
 
   await recordAudit({
     actorId: user.id,
