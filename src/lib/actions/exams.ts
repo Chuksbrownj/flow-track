@@ -43,6 +43,7 @@ export type PlayerQuestion = {
   type: "objective" | "multiple" | "written" | "spreadsheet";
   prompt: string;
   options: string[] | null;
+  optionOrder?: number[] | null;
   spreadsheetStarter?: SpreadsheetData | null;
   points: number;
 };
@@ -733,6 +734,25 @@ async function loadQuestions(examId: string) {
     .orderBy(asc(examQuestions.order));
 }
 
+function seededShuffle<T>(items: readonly T[], seedStr: string): T[] {
+  const arr = [...items];
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let state = h >>> 0;
+  const nextRand = () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 async function loadSession(exam: (typeof exams.$inferSelect), traineeId: string) {
   const [submission] = await db()
     .select()
@@ -740,17 +760,46 @@ async function loadSession(exam: (typeof exams.$inferSelect), traineeId: string)
     .where(and(eq(examSubmissions.examId, exam.id), eq(examSubmissions.traineeId, traineeId)))
     .limit(1);
 
-  const questionRows = await loadQuestions(exam.id);
+  const rawQuestionRows = await loadQuestions(exam.id);
+
+  // Shuffle questions deterministically per submission while keeping section groups intact.
+  let questionRows = rawQuestionRows;
+  if (submission) {
+    const sections: { key: string; rows: typeof rawQuestionRows }[] = [];
+    const bySection = new Map<string, typeof rawQuestionRows>();
+    for (const q of rawQuestionRows) {
+      const key = q.section ?? "__default__";
+      let list = bySection.get(key);
+      if (!list) {
+        list = [];
+        bySection.set(key, list);
+        sections.push({ key, rows: list });
+      }
+      list.push(q);
+    }
+    questionRows = sections.flatMap((s) =>
+      seededShuffle(s.rows, `${submission.id}:section:${s.key}`)
+    );
+  }
 
   const questions: PlayerQuestion[] = questionRows.map((question) => {
     const spreadsheetConfig =
       question.type === "spreadsheet" ? parseSpreadsheetConfig(question.spreadsheetData) : null;
+    const parsedOptions = question.options ? (JSON.parse(question.options) as string[]) : null;
+    const optionOrder =
+      submission && parsedOptions && (question.type === "objective" || question.type === "multiple")
+        ? seededShuffle(
+            parsedOptions.map((_, idx) => idx),
+            `${submission.id}:opts:${question.id}`
+          )
+        : null;
     return {
       id: question.id,
       section: question.section ?? null,
       type: question.type as PlayerQuestion["type"],
       prompt: question.prompt,
-      options: question.options ? (JSON.parse(question.options) as string[]) : null,
+      options: parsedOptions,
+      optionOrder,
       ...(spreadsheetConfig ? { spreadsheetStarter: spreadsheetConfig.starter } : {}),
       points: question.points,
     };

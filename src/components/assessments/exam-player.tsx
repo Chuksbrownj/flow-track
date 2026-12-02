@@ -126,7 +126,13 @@ export function ExamPlayer({
       sessionStorage.setItem("flowtrack_active_exam", session.examId);
     } catch {}
 
-    const blockClipboard = (event: ClipboardEvent) => event.preventDefault();
+    const isInsideSpreadsheet = (target: EventTarget | null) =>
+      target instanceof Element && target.closest("[data-spreadsheet-editor='true']") !== null;
+
+    const blockClipboard = (event: ClipboardEvent) => {
+      if (isInsideSpreadsheet(event.target)) return;
+      event.preventDefault();
+    };
     const blockContext = (event: MouseEvent) => event.preventDefault();
     const handleBeforeUnload = () => {
       unloadingRef.current = true;
@@ -138,6 +144,10 @@ export function ExamPlayer({
     };
     const blockShortcuts = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
+      if (event.key === "F12") {
+        event.preventDefault();
+        return;
+      }
       if (event.key === "F5" || ((event.ctrlKey || event.metaKey) && key === "r")) {
         unloadingRef.current = true;
         if (saveTimer.current) {
@@ -148,7 +158,18 @@ export function ExamPlayer({
         return;
       }
       if (!(event.ctrlKey || event.metaKey)) return;
-      if (key === "c" || key === "v" || key === "x" || key === "a") {
+      // Block DevTools, Print, View Source, and Save on all questions.
+      if (
+        (event.shiftKey && (key === "i" || key === "j" || key === "c")) ||
+        key === "p" ||
+        key === "u" ||
+        key === "s"
+      ) {
+        event.preventDefault();
+        return;
+      }
+      // Allow Ctrl+C / Ctrl+V / Ctrl+X / Ctrl+A inside Excel/Spreadsheet editor; block elsewhere.
+      if ((key === "c" || key === "v" || key === "x" || key === "a") && !isInsideSpreadsheet(event.target)) {
         event.preventDefault();
       }
     };
@@ -454,37 +475,40 @@ export function ExamPlayer({
 
         {question?.options && (question.type === "objective" || question.type === "multiple") ? (
           <div className="mt-4 space-y-2">
-            {question.options.map((option, optionIndex) => {
-              const selected =
-                question.type === "multiple"
-                  ? selectedOptions.includes(optionIndex)
-                  : answers[question.id] === String(optionIndex);
-              return (
-                <button
-                  key={optionIndex}
-                  type="button"
-                  onClick={() =>
-                    question.type === "multiple"
-                      ? toggleOption(question.id, optionIndex)
-                      : setAnswer(question.id, String(optionIndex))
-                  }
-                  className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors ${
-                    selected
-                      ? "border-primary bg-primary/5 ring-1 ring-primary"
-                      : "hover:bg-muted/60"
-                  }`}
-                >
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
-                      selected ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"
+            {(question.optionOrder ?? question.options.map((_, idx) => idx)).map(
+              (originalIndex, displayIndex) => {
+                const option = question.options![originalIndex];
+                const selected =
+                  question.type === "multiple"
+                    ? selectedOptions.includes(originalIndex)
+                    : answers[question.id] === String(originalIndex);
+                return (
+                  <button
+                    key={originalIndex}
+                    type="button"
+                    onClick={() =>
+                      question.type === "multiple"
+                        ? toggleOption(question.id, originalIndex)
+                        : setAnswer(question.id, String(originalIndex))
+                    }
+                    className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors ${
+                      selected
+                        ? "border-primary bg-primary/5 ring-1 ring-primary"
+                        : "hover:bg-muted/60"
                     }`}
                   >
-                    {String.fromCharCode(65 + optionIndex)}
-                  </span>
-                  {option}
-                </button>
-              );
-            })}
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
+                        selected ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"
+                      }`}
+                    >
+                      {String.fromCharCode(65 + displayIndex)}
+                    </span>
+                    {option}
+                  </button>
+                );
+              }
+            )}
             {question.type === "multiple" ? (
               <p className="pt-1 text-xs text-muted-foreground">
                 Select all answers that apply.
@@ -492,7 +516,7 @@ export function ExamPlayer({
             ) : null}
           </div>
         ) : question?.type === "spreadsheet" ? (
-          <div className="mt-4">
+          <div data-spreadsheet-editor="true" className="mt-4">
             <SpreadsheetEditor
               value={parseSpreadsheetAnswer(
                 answers[question.id],
