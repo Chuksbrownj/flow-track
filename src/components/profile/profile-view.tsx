@@ -149,7 +149,7 @@ export function ProfileView({
             Registration code
           </p>
           <p className="text-sm font-medium">{registrationNumber ?? "—"}</p>
-          <p className="text-xs text-muted-foreground">Locked — contact a trainer to change it.</p>
+          <p className="text-xs text-muted-foreground">Locked. Contact a trainer to change it.</p>
         </div>
         <RevealField
           label="Email"

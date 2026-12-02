@@ -40,7 +40,7 @@ function writeStored(value: boolean) {
 function subscribe(listener: () => void) {
   const onStorage = (event: StorageEvent) => {
     if (event.key === STORAGE_KEY || event.key === null) {
-      cached = null; // re-read from storage
+      cached = null;
       listener();
     }
   };
@@ -57,7 +57,7 @@ function getSnapshot() {
 }
 
 function getServerSnapshot() {
-  return false; // server always renders expanded to match the default
+  return false;
 }
 
 export function SidebarProvider({ children }: { children: React.ReactNode }) {

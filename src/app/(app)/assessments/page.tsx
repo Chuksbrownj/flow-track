@@ -287,33 +287,33 @@ export default async function AssessmentsPage({
               <CardContent>
                 <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
                   <li>
-                    <strong className="text-foreground">Create an exam</strong> — New exam, then set
+                    <strong className="text-foreground">Create an exam:</strong> New exam, then set
                     the title, course, duration and description. It starts as a draft.
                   </li>
                   <li>
-                    <strong className="text-foreground">Add questions</strong> — one by one with Add
+                    <strong className="text-foreground">Add questions:</strong> one by one with Add
                     question, or upload a CSV, Excel, PDF, Word, Markdown or HTML file with Upload
                     questions. Review the parsed questions (search, filter, edit, remove) before
-                    importing. Preview shows the saved questions anytime — while the exam is still a
-                    draft you can edit them from there; once it has started they are locked.
+                    importing. Preview shows the saved questions anytime; while the exam is still a
+                    draft you can edit them from there, and once it has started they are locked.
                   </li>
                   <li>
-                    <strong className="text-foreground">Open the exam</strong> — pick a closing time.
+                    <strong className="text-foreground">Open the exam:</strong> pick a closing time.
                     Trainees are notified and take the exam in full-screen mode. They can move
-                    freely between questions — Previous question goes back to earlier ones and
+                    freely between questions: Previous question goes back to earlier ones and
                     their answers are kept, so they can review or change them before submitting.
                   </li>
                   <li>
-                    <strong className="text-foreground">Monitor attempts</strong> — Trainees lists who
+                    <strong className="text-foreground">Monitor attempts:</strong> Trainees lists who
                     is taking the exam, Results expands each attempt with scores. Exams run in
                     full-screen: pressing Escape more than twice, or pressing Escape (leaving
                     full-screen) and not returning within 10 seconds, auto-submits the exam. Trainees
-                    can stay on the screen for the full exam time — the 10-second clock only runs
+                    can stay on the screen for the full exam time; the 10-second clock only runs
                     while they are out of full-screen. If that happens, Reopen lets the trainee
                     resume where they left off while the exam is still open.
                   </li>
                   <li>
-                    <strong className="text-foreground">Grade and close</strong> — Grade written
+                    <strong className="text-foreground">Grade and close:</strong> Grade written
                     answers from the results; a &ldquo;Grades saved successfully&rdquo; message confirms
                     the scores were saved. Objective answers are scored automatically. Then Close
                     the exam when you&apos;re done. A closed exam can be reopened if it was closed by

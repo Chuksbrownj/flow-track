@@ -185,7 +185,7 @@ export function TraineeForm({
           <div className="rounded-lg border border-dashed p-3">
             <p className="text-sm font-medium">Set sign-in password</p>
             <p className="mb-3 text-xs text-muted-foreground">
-              This trainee has no login account yet. Set a password to create one — they sign in
+              This trainee has no login account yet. Set a password to create one; they sign in
               with their registration number (or email) and this password.
             </p>
             <div className="space-y-2">

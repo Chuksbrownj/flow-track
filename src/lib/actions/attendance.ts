@@ -60,7 +60,7 @@ export async function checkInAttendance(
     if (existing.status === "present" || existing.status === "absent") {
       return { ok: true, error: undefined, message: `Attendance already recorded as ${existing.status}.` };
     }
-    return { ok: true, error: undefined, message: "Already checked in — waiting for trainer confirmation." };
+    return { ok: true, error: undefined, message: "Already checked in, waiting for trainer confirmation." };
   }
 
   const { trainingDays, cutoffHour } = await getAttendanceSettings();

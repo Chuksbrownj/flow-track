@@ -50,7 +50,7 @@ export async function settleAttendance() {
   for (const trainee of traineeRows) {
     const firstDay = todayStr(trainee.createdAt);
     for (const day of closedDays) {
-      if (day < firstDay) continue; // not a trainee on that day yet
+      if (day < firstDay) continue;
       if (recorded.has(`${trainee.id}|${day}`)) continue;
       missing.push({ traineeId: trainee.id, date: day, status: "absent", source: "auto" });
     }

@@ -49,7 +49,7 @@ const ACCEPTED_MESSAGE =
   "Please upload a .csv, .xlsx, .xls, .docx, .doc, .pdf, .md, .txt or .html file.";
 
 function rowLabel(index: number) {
-  return `Row ${index + 2}`; // +2 because row 1 is the header
+  return `Row ${index + 2}`;
 }
 
 export async function parseQuestionFile(file: File): Promise<ImportResult> {
@@ -286,7 +286,7 @@ function htmlToText(html: string): string {
     )
 
     .replace(/<li\b[^>]*>/gi, "")
-    .replace(/<[^>]+>/g, ""); // strip the remaining tags
+    .replace(/<[^>]+>/g, "");
 
   return text
     .replace(/&nbsp;/gi, " ")
@@ -460,7 +460,7 @@ export function parseQuestionText(text: string): ImportResult {
       } else if (optionLines.length > 0) {
         prompt = promptCandidates[0]?.line ?? null;
       } else {
-        return; // the whole block was a title / header — skip it
+        return;
       }
     } else if (promptLines.length > 0) {
       prompt = promptLines.map(({ line }) => line).join(" ").trim();
@@ -905,9 +905,9 @@ export function validateImportedQuestions(input: unknown): ValidatedQuestions {
 
 function cleanLine(raw: string): string {
   let line = raw.replace(/\u00a0/g, " ").trim();
-  line = line.replace(/^>\s?/, ""); // blockquote
-  line = line.replace(/^[-*+]\s+/, ""); // list bullet
-  line = line.replace(/\*\*/g, "").replace(/`/g, ""); // bold / code
+  line = line.replace(/^>\s?/, "");
+  line = line.replace(/^[-*+]\s+/, "");
+  line = line.replace(/\*\*/g, "").replace(/`/g, "");
   line = line.replace(/\s+/g, " ").trim();
   return line;
 }

@@ -39,7 +39,7 @@ function randomTicketNumber(): string {
   return `FT-${code}`;
 }
 
-const SUPPORT_IP_LIMIT = 5; // tickets per IP per hour
+const SUPPORT_IP_LIMIT = 5;
 const SUPPORT_WINDOW_MS = 60 * 60 * 1000;
 
 export async function submitSupportTicket(formData: FormData): Promise<SupportResult> {

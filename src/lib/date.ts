@@ -74,7 +74,7 @@ export function weekKey(date: Date | string = new Date()): string {
   const parsed =
     typeof date === "string" ? new Date(`${date}T00:00:00.000Z`) : new Date(date);
   const day = parsed.getUTCDay();
-  const diff = day === 0 ? 6 : day - 1; // days since Monday
+  const diff = day === 0 ? 6 : day - 1;
   const monday = new Date(
     Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate() - diff)
   );

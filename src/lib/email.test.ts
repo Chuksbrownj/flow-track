@@ -39,7 +39,7 @@ describe("sendSuspendRequestNotice", () => {
       const init = fetchMock.mock.calls[index][1]!;
       const body = JSON.parse(init.body as string);
       expect(body.to).toEqual([{ email }]);
-      expect(body.subject).toBe("Suspension request — Ada Lovelace");
+      expect(body.subject).toBe("Suspension request: Ada Lovelace");
       expect(body.htmlContent).toContain("Ada Lovelace");
       expect(body.htmlContent).toContain("Repeated lateness");
     });

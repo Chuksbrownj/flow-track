@@ -17,8 +17,8 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-const RESET_EMAIL_LIMIT = 3; // requests per email per hour
-const RESET_IP_LIMIT = 10; // requests per IP per hour
+const RESET_EMAIL_LIMIT = 3;
+const RESET_IP_LIMIT = 10;
 const RESET_WINDOW_MS = 60 * 60 * 1000;
 
 export async function requestPasswordReset(
@@ -100,7 +100,7 @@ export async function requestPasswordReset(
   if (!user) return { ok: true };
 
   const token = randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
   await db().delete(passwordResetTokens).where(eq(passwordResetTokens.userId, user.id));
   await db().insert(passwordResetTokens).values({ userId: user.id, tokenHash: hashToken(token), expiresAt });

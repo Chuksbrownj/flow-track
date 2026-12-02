@@ -981,7 +981,7 @@ export function ExamsClient({
             <AlertDialogDescription>
               This exam already has {confirmEditTarget?.exam.submissions.length ?? 0}{" "}
               submission{confirmEditTarget?.exam.submissions.length === 1 ? "" : "s"}. Editing
-              the question won&apos;t change grades already recorded — only new attempts will use
+              the question won&apos;t change grades already recorded; only new attempts will use
               the updated version.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1044,7 +1044,7 @@ export function ExamsClient({
                 <DialogHeader className="text-left">
                   <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
                     <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                    <span>{sheetPreviewTarget.traineeName} — Excel Answer Sheet</span>
+                    <span>{sheetPreviewTarget.traineeName}: Excel Answer Sheet</span>
                     {sheetPreviewTarget.earned !== null ? (
                       <Badge
                         variant={
@@ -1164,7 +1164,7 @@ function CreateExamForm({
       </DialogHeader>
       <div className="space-y-2">
         <Label htmlFor="exam-title">Title</Label>
-        <Input id="exam-title" name="title" required minLength={3} placeholder="e.g. Graphic Design — Module 1" />
+        <Input id="exam-title" name="title" required minLength={3} placeholder="e.g. Graphic Design: Module 1" />
       </div>
       {canCreateAnyTopic ? (
         <div className="space-y-2">
@@ -1295,7 +1295,7 @@ function SavedQuestionsPreviewDialog({
           Preview questions
         </DialogTitle>
         <DialogDescription>
-          &quot;{exam.title}&quot; — {questions.length} question{questions.length === 1 ? "" : "s"} saved.
+          &quot;{exam.title}&quot; ({questions.length} question{questions.length === 1 ? "" : "s"} saved).
           The marked options are the answer key used for auto-grading.
           {canEdit
             ? " The exam has not started yet, so the questions can still be edited."
@@ -1347,7 +1347,7 @@ function SavedQuestionsPreviewDialog({
                         : " · graded manually"}
                     </p>
                   ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">Theory answer — graded manually.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Theory answer (graded manually).</p>
                   )}
                 </div>
                 {canEdit ? (
@@ -1408,7 +1408,7 @@ function TraineesTakingExamDialog({
           Trainees taking this exam
         </DialogTitle>
         <DialogDescription>
-          &quot;{exam.title}&quot; — {inProgress.length} trainee
+          &quot;{exam.title}&quot;: {inProgress.length} trainee
           {inProgress.length === 1 ? "" : "s"} currently taking this exam.
         </DialogDescription>
       </DialogHeader>
@@ -1614,7 +1614,7 @@ function PreviewQuestionsDialog({
           Review imported questions
         </DialogTitle>
         <DialogDescription>
-          {fileName} — {questions.length} question{questions.length === 1 ? "" : "s"} parsed from
+          {fileName}: {questions.length} question{questions.length === 1 ? "" : "s"} parsed from
           &quot;{exam.title}&quot;. Edit or remove any that were misread, then import the rest.
         </DialogDescription>
       </DialogHeader>
@@ -1761,7 +1761,7 @@ function PreviewQuestionsDialog({
                                 : " · graded manually"}
                             </p>
                           ) : (
-                            <p className="mt-1 text-xs text-muted-foreground">Theory answer — graded manually.</p>
+                            <p className="mt-1 text-xs text-muted-foreground">Theory answer (graded manually).</p>
                           )}
                         </div>
                       </div>
@@ -2040,7 +2040,7 @@ function InlineQuestionEditor({
       ) : type === "spreadsheet" ? (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Starter workbook (optional — upload .xlsx/.csv or type cells)</Label>
+            <Label>Starter workbook (optional: upload .xlsx/.csv or type cells)</Label>
             <SpreadsheetEditor value={sheetStarter} onChange={setSheetStarter} allowUpload />
           </div>
           <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
@@ -2097,7 +2097,7 @@ function InlineQuestionEditor({
           </div>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">Theory answer — graded manually.</p>
+        <p className="text-xs text-muted-foreground">Theory answer (graded manually).</p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         {type === "objective" ? (
@@ -2279,7 +2279,7 @@ function QuestionForm({
       ) : type === "spreadsheet" ? (
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Starter workbook (optional — upload .xlsx/.csv or type cells)</Label>
+            <Label>Starter workbook (optional: upload .xlsx/.csv or type cells)</Label>
             <SpreadsheetEditor
               value={sheetStarter}
               onChange={setSheetStarter}
@@ -2608,13 +2608,13 @@ function GradeWrittenForm({
           Grade written answers
         </DialogTitle>
         <DialogDescription>
-          {exam.title} — {submission.traineeName}. Objective score: {submission.autoScore ?? 0}/{submission.totalPoints}.
+          {exam.title} ({submission.traineeName}). Objective score: {submission.autoScore ?? 0}/{submission.totalPoints}.
         </DialogDescription>
       </DialogHeader>
       {hasLlmSuggestions ? (
         <p className="rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-gold-foreground">
           AI suggested grades are pre-filled below. Review each answer and adjust the score
-          before saving — only the grade you save is shown to the trainee.
+          before saving; only the grade you save is shown to the trainee.
         </p>
       ) : null}
       <div className="max-h-80 space-y-4 overflow-y-auto pr-1">

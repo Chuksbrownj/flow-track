@@ -23,8 +23,8 @@ export async function logout() {
   await signOut({ redirectTo: target });
 }
 
-const REGISTER_IP_LIMIT = 50; // signups per IP per hour (shared campus networks are normal)
-const REGISTER_CODE_LIMIT = 3; // signups per registration code per hour
+const REGISTER_IP_LIMIT = 50;
+const REGISTER_CODE_LIMIT = 3;
 const REGISTER_WINDOW_MS = 60 * 60 * 1000;
 
 export async function registerTrainee(formData: FormData): Promise<ActionResult> {

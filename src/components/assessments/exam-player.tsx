@@ -28,7 +28,7 @@ const VIOLATION_COOLDOWN_MS = 2000;
 
 const CLOSE_POLL_MS = 10_000;
 const FULLSCREEN_RETRY_MS = 250;
-const FULLSCREEN_RETRY_ATTEMPTS = 8; // ~2s — covers the browser's Escape cooldown
+const FULLSCREEN_RETRY_ATTEMPTS = 8;
 
 function parseSelected(value: string | undefined): number[] {
   if (!value) return [];
@@ -219,7 +219,7 @@ export function ExamPlayer({
       setViolations(res.violations);
       if (res.violations >= MAX_VIOLATIONS) {
         void doSubmit(
-          `Auto-submitted — ${MAX_VIOLATIONS} window switches were detected. Ask a trainer to override if needed.`
+          `Auto-submitted: ${MAX_VIOLATIONS} window switches were detected. Ask a trainer to override if needed.`
         );
       }
     });
@@ -281,7 +281,7 @@ export function ExamPlayer({
 
     if (new Date(session.endsAt).getTime() <= Date.now()) {
       const id = setTimeout(() => {
-        void doSubmit("Time is up — your exam was submitted automatically.");
+        void doSubmit("Time is up. Your exam was submitted automatically.");
       }, 0);
       return () => clearTimeout(id);
     }
@@ -294,7 +294,7 @@ export function ExamPlayer({
       const rem = new Date(session.endsAt).getTime() - Date.now();
       if (rem <= 0) {
         clearInterval(timer);
-        void doSubmit("Time is up — your exam was submitted automatically.");
+        void doSubmit("Time is up. Your exam was submitted automatically.");
       } else {
         setRemainingMs(rem);
       }
@@ -304,7 +304,7 @@ export function ExamPlayer({
       if (submittingRef.current || finishedRef.current) return;
       void getExamOpenStatus(session.examId).then(({ open }) => {
         if (!open && !submittingRef.current && !finishedRef.current) {
-          void doSubmit("The exam was closed — your answers were submitted automatically.");
+          void doSubmit("The exam was closed. Your answers were submitted automatically.");
         }
       });
     }, CLOSE_POLL_MS);

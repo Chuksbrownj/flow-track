@@ -1,7 +1,7 @@
 async function sendEmail(to: string, subject: string, htmlContent: string): Promise<boolean> {
   const apiKey = process.env.BREVO_API_KEY;
   if (!apiKey) {
-    console.warn("BREVO_API_KEY is not set — skipping email to", to);
+    console.warn("BREVO_API_KEY is not set; skipping email to", to);
     return false;
   }
 
@@ -77,7 +77,7 @@ export async function sendSuspendRequestNotice(
 ): Promise<boolean> {
   if (to.length === 0) return false;
 
-  const subject = `Suspension request — ${request.traineeName}`;
+  const subject = `Suspension request: ${request.traineeName}`;
   const htmlContent = [
     "<div style=\"font-family: sans-serif; max-width: 480px; margin: 0 auto;\">",
     `<h2 style="color: #0f172a;">Suspension request</h2>`,

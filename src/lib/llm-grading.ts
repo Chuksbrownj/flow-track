@@ -90,7 +90,7 @@ export async function sweepPendingLlmGrades(options?: {
     const graded = await Promise.all(
       batch.map(async (submission) => {
         const questions = questionsByExam.get(submission.examId) ?? [];
-        if (questions.length === 0) return false; // objective-only — nothing to suggest
+        if (questions.length === 0) return false;
         const answers = submission.answers
           ? (JSON.parse(submission.answers) as Record<string, string>)
           : {};

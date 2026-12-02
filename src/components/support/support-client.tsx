@@ -170,7 +170,7 @@ export function SupportClient({ tickets }: { tickets: SupportTicketRow[] }) {
                     : query
                       ? "No tickets match your search."
                       : tab === "open"
-                        ? "All caught up — no open tickets."
+                        ? "All caught up, no open tickets."
                         : "No resolved tickets yet."}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -319,7 +319,7 @@ function ResolveTicketForm({
         <Textarea
           id="resolve-note"
           name="note"
-          placeholder="e.g. Called the trainee back — password reset sent."
+          placeholder="e.g. Called the trainee back; password reset sent."
           rows={4}
           maxLength={500}
         />

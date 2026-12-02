@@ -105,7 +105,7 @@ export default async function HowToUsePage() {
             {isMaster ? (
               <Item>Suspend, restore, or schedule accounts for deletion directly from the Trainees page.</Item>
             ) : (
-              <Item>Request a trainee suspension anytime — a master admin confirms it.</Item>
+              <Item>Request a trainee suspension anytime; a master admin confirms it.</Item>
             )}
           </ul>
         </Section>
@@ -120,7 +120,7 @@ export default async function HowToUsePage() {
         ) : (
           <Section icon={UserCircle} title="Admin (trainer)">
             <ul className="space-y-2">
-              <Item>Your course is set on first login — ask a master admin if it needs changing.</Item>
+              <Item>Your course is set on first login. Ask a master admin if it needs changing.</Item>
               <Item>You can manage attendance, scores, exams, and the training schedule.</Item>
             </ul>
           </Section>

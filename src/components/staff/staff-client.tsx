@@ -323,7 +323,7 @@ function CreateStaffForm({
           New staff account
         </DialogTitle>
         <DialogDescription>
-          Set an initial password — the staff member can change it from Settings.
+          Set an initial password. The staff member can change it from Settings.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-2">
@@ -450,7 +450,7 @@ function EditStaffForm({
         <input type="hidden" name="topic" value={topic} />
         {role === "admin" && target.topic ? (
           <p className="text-xs text-muted-foreground">
-            The admin chose this course themselves — changing it here overrides their selection.
+            The admin chose this course themselves; changing it here overrides their selection.
           </p>
         ) : null}
         {role === "master_admin" ? (

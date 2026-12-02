@@ -254,7 +254,7 @@ export function AttendanceClient({
         <div className="flex items-start gap-2 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold-foreground">
           <CalendarX2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            {date} is not a training day. Attendance is only taken on {formatTrainingDays(trainingDays)} —
+            {date} is not a training day. Attendance is only taken on {formatTrainingDays(trainingDays)};
             records for other days are not counted.
           </span>
         </div>
@@ -262,7 +262,7 @@ export function AttendanceClient({
 
       {!editable ? (
         <div className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-gold-foreground">
-          This date is outside the {editHours}-hour edit window — attendance for it can no longer be changed.
+          This date is outside the {editHours}-hour edit window. Attendance for it can no longer be changed.
         </div>
       ) : null}
 

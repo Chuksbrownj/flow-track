@@ -725,7 +725,7 @@ export function TraineesClient({
           <AlertDialogHeader>
             <AlertDialogTitle>Permanently delete {deleteTarget?.fullName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              The account is immediately marked for deletion — the trainee can no longer sign in. All
+              The account is immediately marked for deletion, and the trainee can no longer sign in. All
               personal and performance data is purged from the database after 1 week. This cannot be
               undone.
             </AlertDialogDescription>

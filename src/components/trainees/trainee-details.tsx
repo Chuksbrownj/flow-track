@@ -113,7 +113,7 @@ export function TraineeDetails({
             <p className="text-xs text-muted-foreground">
               {trainee.hasDevice
                 ? "A device is registered for check-in."
-                : "No device registered yet — the trainee's first check-in binds one."}
+                : "No device registered yet. The trainee's first check-in binds one."}
             </p>
           </div>
         </div>
@@ -279,7 +279,7 @@ export function TraineeDetails({
           <AlertDialogHeader>
             <AlertDialogTitle>Permanently delete {trainee.fullName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              The account is immediately marked for deletion — the student can no longer sign in.
+              The account is immediately marked for deletion, and the student can no longer sign in.
               All personal and performance data is purged from the database after 1 week. This
               cannot be undone.
             </AlertDialogDescription>

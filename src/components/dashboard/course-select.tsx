@@ -41,7 +41,7 @@ export function CourseSelectBanner({ courses }: { courses: string[] }) {
         <div>
           <p className="text-sm font-semibold">Choose your course</p>
           <p className="text-xs text-muted-foreground">
-            Pick the course you&apos;ll manage as a trainer. This can only be done once — ask the
+            Pick the course you&apos;ll manage as a trainer. This can only be done once. Ask the
             master admin if you need to change it later.
           </p>
         </div>
