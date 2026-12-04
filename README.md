@@ -2,7 +2,7 @@
 
 A training management system for students, attendance, scores, exams, schedule, and reports.
 
-🔗 **Live:** https://flow-track-gilt.vercel.app
+🔗 **Live:** https://www.thrillflowtrack.com/
 
 ## Stack
 - Next.js + TypeScript
