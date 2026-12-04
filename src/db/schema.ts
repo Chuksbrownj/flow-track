@@ -31,7 +31,7 @@ export const trainees = pgTable("trainees", {
   registrationNumber: text("registration_number").unique(),
   fullName: text("full_name").notNull(),
   gender: text("gender").notNull(),
-  phone: text("phone").notNull(),
+  phone: text("phone").notNull().unique(),
   email: text("email"),
   
   status: text("status").notNull().default("active"),

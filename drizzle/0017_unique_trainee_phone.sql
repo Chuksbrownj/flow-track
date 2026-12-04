@@ -1,0 +1,1 @@
+ALTER TABLE "trainees" ADD CONSTRAINT "trainees_phone_unique" UNIQUE("phone");

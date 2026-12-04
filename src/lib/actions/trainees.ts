@@ -10,6 +10,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { recordTraineeChange } from "@/lib/trainee-logs";
 import { recordAudit } from "@/lib/audit";
 import { isUuid, validatePassword, validateTrainee } from "@/lib/validation";
+import { checkTraineePhoneAndName } from "@/lib/trainee-uniqueness";
 import { sendStudentCredentialsEmail, sendSuspendRequestNotice } from "@/lib/email";
 import { value, type ActionResult } from "@/lib/actions/utils";
 
@@ -58,6 +59,14 @@ export async function createTrainee(formData: FormData): Promise<ActionResult> {
     if (emailCollision) {
       return { ok: false, error: "This email is already in use by another account." };
     }
+  }
+
+  const uniquenessError = await checkTraineePhoneAndName({
+    phone: input.phone,
+    fullName: input.fullName,
+  });
+  if (uniquenessError) {
+    return { ok: false, error: uniquenessError };
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -195,6 +204,15 @@ export async function updateTrainee(
     if (duplicate && duplicate.id !== id) {
       return { ok: false, error: "A trainee with this registration number already exists." };
     }
+  }
+
+  const uniquenessError = await checkTraineePhoneAndName({
+    phone: input.phone,
+    fullName: input.fullName,
+    excludeTraineeId: id,
+  });
+  if (uniquenessError) {
+    return { ok: false, error: uniquenessError };
   }
 
   const password = String(formData.get("password") ?? "");

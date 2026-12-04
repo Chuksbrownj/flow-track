@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth-guard";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { recordAudit } from "@/lib/audit";
 import { validatePassword, validateSignup } from "@/lib/validation";
+import { checkTraineePhoneAndName } from "@/lib/trainee-uniqueness";
 import { value, type ActionResult as BaseActionResult } from "@/lib/actions/utils";
 
 export type ActionResult = BaseActionResult & {
@@ -82,6 +83,14 @@ export async function registerTrainee(formData: FormData): Promise<ActionResult>
     .limit(1);
   if (emailCollision) {
     return { ok: false, error: "This email is already in use by another account." };
+  }
+
+  const uniquenessError = await checkTraineePhoneAndName({
+    phone: input.phone,
+    fullName: input.fullName,
+  });
+  if (uniquenessError) {
+    return { ok: false, error: uniquenessError };
   }
 
   const passwordHash = await bcrypt.hash(input.password, 10);
